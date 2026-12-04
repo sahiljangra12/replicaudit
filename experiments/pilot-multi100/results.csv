@@ -1,0 +1,6 @@
+paper,paper_b,rebuilt_b,rebuilt_p,n_variants,ai_robust_share,ai_verdict,analysts,human_same_share,human_majority_same
+Adida_CompPolitStu_2016_G0Kb,0.22,0.2114,0.010043090032421688,8,0.75,robust,5,0.8,True
+Anderson_AmEcoJourn_2011_bLe8,566.5,566.5337,0.006723179046236001,8,0.875,robust,5,0.6,True
+Hurst_EvoHumanBehavior_2017_yypJ,-0.51,-0.5872,3.7343711405213565e-14,8,1.0,robust,5,1.0,True
+McDevitt_JournPoliEco_2014_yQeR,1.091,1.0907,1.4426118286059442e-11,8,1.0,robust,5,0.8,True
+Hendricks_QuartJournEco_2018_wNKW,0.599,0.1968,0.21219065259237269,0,,base estimate not reproduced (0.20 vs 0.599),4,0.75,True
