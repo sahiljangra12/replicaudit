@@ -67,7 +67,7 @@ def page(title, body, depth=0, active="", desc="", extra_js="", body_attrs=""):
 <meta name="description" content="{d}"><meta property="og:title" content="{E(title)} — ReplicAudit">
 <meta property="og:description" content="{d}"><meta name="theme-color" content="#f5f5f7">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10.5' fill='%231d1d1f'/%3E%3Cpath d='M7.2 12.4l3.1 3.1 6.5-7' stroke='%23fff' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="{up}style.css"><script src="{up}site.js"></script>{extra_js}</head>
+<link rel="stylesheet" href="{up}style.css?v=sl1"><script src="{up}site.js"></script>{extra_js}</head>
 <body{body_attrs}>
 <nav class="nav" aria-label="Main"><div class="wrap"><a class="brand" href="{up}index.html">{LOGO}ReplicAudit</a>
 <div class="nav-links">{links}</div>
