@@ -165,9 +165,16 @@
 
   // A request sent from the website first waits in the intake queue (code like 3fa9c01b5e2d4a77);
   // GitHub picks it up within a few minutes and gives it a request number.
+  // Queue collection runs independently. Resume overdue checks when the tab returns.
+  var pendingQueue = null;
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && pendingQueue) loadQueued(pendingQueue);
+  });
   function loadQueued(q) {
     clearTimeout(timer);
     $("ask").hidden = true; $("track").hidden = false;
+    pendingQueue = document.hidden ? q : null;
+    if (pendingQueue) return;
     var API = document.body.getAttribute("data-api") || "https://replicaudit-intake.netlify.app";
     fetch(API + "/api/status?id=" + q)
       .then(function (res) { return res.json().then(function (j) { if (!res.ok) throw new Error(j.error || "The status service is busy. It will retry shortly."); return j; }); })
@@ -187,6 +194,8 @@
       .catch(function (e) { $("t-err").textContent = e.message; timer = setTimeout(function () { loadQueued(q); }, 120000); });
   }
   function open(v) {
+    pendingQueue = null;
+    clearTimeout(timer);
     v = (v || "").trim();
     if (/^[a-f0-9]{16}$/i.test(v)) { history.replaceState(null, "", "?q=" + v.toLowerCase()); return loadQueued(v.toLowerCase()); }
     v = v.replace(/\D/g, "");
