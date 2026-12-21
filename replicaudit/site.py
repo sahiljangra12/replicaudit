@@ -80,7 +80,7 @@ def page(title, body, depth=0, active="", desc="", extra_js="", body_attrs=""):
 Each published audit comes with a full PDF report.</div>
 <div class="links"><a href="{up}index.html">Registry</a><a href="{up}submit.html">Audit a paper</a><a href="{up}methods.html">Methods</a><a href="{up}policy.html">Policy</a><a href="{REPO}">Source code</a></div></div>
 <div>ReplicAudit v{__version__} · Code MIT · Audit reports CC BY 4.0 · Maintained by Sahil, Johns Hopkins University</div></div></footer>
-</body></html>"""
+<script src="https://sahiljangra12.github.io/assets/lab/lab-bar.js" defer></script></body></html>"""
 
 
 def front_matter(text):
