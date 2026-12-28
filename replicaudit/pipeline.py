@@ -343,7 +343,7 @@ class Audit:
             return []
         main_tables = [s for s in found if s.get("table") and not str(s["table"]).startswith("S")]
         pick = (main_tables or found)[:limit]
-        claims = [normalise({**{k: s.get(k) for k in ("id", "description", "b", "se", "n", "stars", "table", "page", "outcome", "bbox")},
+        claims = [normalise({**{k: s.get(k) for k in ("id", "description", "b", "se", "n", "stars", "table", "page", "outcome", "bbox", "ci_low", "ci_high")},
                              "column": s.get("col") if s.get("heads") else None, "variable": s.get("label"),
                              "extraction_notes": "; ".join(s.get("warnings") or []), "main": bool(s.get("suggestedMain")), "source": "pdf_tables"})
                   for s in pick]
