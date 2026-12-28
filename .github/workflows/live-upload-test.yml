@@ -1,0 +1,22 @@
+name: Live upload test
+on:
+  push:
+    branches: [tmp/live-upload-test]
+permissions:
+  contents: read
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euo pipefail
+          API=https://replicaudit-intake.netlify.app/api; RID=$(openssl rand -hex 8)
+          cp -r examples/demo-package pkg; printf '\n# MARKER-7f3a91 private comment\ncat("MARKER-7f3a91 private output\\n")\n' >> pkg/main.R
+          (cd pkg && zip -qr ../data.zip .)
+          curl -fsS -X POST -H "Origin: https://sahillab.com" --data-binary @data.zip "$API/upload?rid=$RID&name=data.zip&part=1&parts=1"; echo
+          jq -n --arg rid "$RID" --arg pkg "upload://$RID/data.zip" '{title:"TEST: Simulated farmer training (upload)",authors:"Test, Upload",journal:"System test, 2026",doi:"10.5555/replicaudit-live-test-2",package:$pkg,rid:$rid,external_ai:"no",
+            claims:"id,description,b,se,n,main,outcome,variable\nB1,Training on log income,0.082,0.031,1176,yes,log(income),trained\nB2,Training by women (no names given),-0.091,0.073,1200,no,,"}' > body.json
+          curl -fsS -X POST -H "Origin: https://sahillab.com" -H "content-type: application/json" -d @body.json "$API/submit"; echo
+          echo "replace after sending: $(curl -s -o /dev/null -w '%{http_code}' -X POST --data-binary @data.zip "$API/upload?rid=$RID&name=data.zip&part=1&parts=1")"
+          echo "read without identity: $(curl -s -o /dev/null -w '%{http_code}' "$API/files?rid=$RID")"
