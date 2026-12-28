@@ -120,7 +120,7 @@
         return runId;
       });
     findRun.then(function (id) {
-      if (!id) { moveTo(8, "Request received. Starting the audit…", "The audit starts within a few minutes."); timer = setTimeout(function () { track(r); }, 75000); return; }
+      if (!id) { moveTo(8, "Request received. Starting the audit…", "The audit is about to start."); timer = setTimeout(function () { track(r); }, 75000); return; }
       return gh("/actions/runs/" + id + "/jobs").then(function (j) {
         $("t-err").textContent = "";
         var jobs = j.jobs || [];

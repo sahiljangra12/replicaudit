@@ -364,9 +364,9 @@ def evidence_panel(a, r):
     if s.get("identity"):
         h.append('<h4>Is it the same model?</h4><ul class="idents">' + "".join(f"<li><b>{IDENT.get(k, k)}</b> {IDENT_TXT[v]}</li>" for k, v in s["identity"].items() if v != "unknown" or k in ("variable", "outcome") or c.get(k)) + "</ul>")
     if s.get("snippet"):
-        h.append(f"<h4>Line in the output</h4><pre tabindex="0">{E(s['snippet'])}</pre>")
+        h.append(f"<h4>Line in the output</h4><pre tabindex='0'>{E(s['snippet'])}</pre>")
     for hit in (r["finding"].get("loose_hits") or [])[:5]:
-        h.append(f"<h4>{E(hit['file'])}, line {hit['line']}</h4><pre tabindex="0">{E(hit['snippet'])}</pre>")
+        h.append(f"<h4>{E(hit['file'])}, line {hit['line']}</h4><pre tabindex='0'>{E(hit['snippet'])}</pre>")
     if not s and r["candidates"]:
         h.append(f"<h4>Candidates ({r['finding'].get('candidates_total', len(r['candidates']))})</h4><ol class='cand-list'>" + "".join(
             f"<li><b>{E(k['term'])} = {E(k['b'])}</b> (se {E(str(k['se']))}), outcome {E(k['outcome'] or 'not stated')}, {E(k['estimator'] or 'method not stated')}, N {count(k['n'])}"
