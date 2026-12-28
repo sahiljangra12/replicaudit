@@ -21,9 +21,9 @@ from . import prompts
 from .backends import Backend, LoggingBackend, MissingFixture
 from . import provenance
 from .claims import blind_description, load_claims, normalise
-from .compare import robustness_summary, script_problem
+from .compare import outcome_as_control, robustness_summary, script_problem
 from .consistency import check as check_consistency
-from .inspect_pkg import describe_frame, profile_package, profile_to_markdown, relevant_code
+from .inspect_pkg import created_variables, describe_frame, profile_package, profile_to_markdown, relevant_code
 from .numeric import AGREE, DIFFER, compare, compare_count, parse
 from .sandbox import extract_code, run_script
 from .verdicts import EXECUTION, METHODOLOGY_VERSION, UNRESOLVED
@@ -60,6 +60,8 @@ def short_error(text: str) -> str:
         return text[-1500:]
     lines = text.splitlines()
     own = [f"{lines[i + 1].strip()}" for i, x in enumerate(lines[:-1]) if "/scripts/" in x and x.lstrip().startswith("File")]
+    if "FileNotFoundError" in text:
+        own.append((own.pop() if own else "") + "\n(If the task says that df is already loaded, do not read any file: use df.)")
     last = next((i for i in range(len(lines) - 1, -1, -1) if re.match(r"[A-Za-z_][\w.]*(Error|Exception|Exit|Interrupt|Iteration)\b", lines[i])), len(lines) - 1)
     return ("At the line: " + own[-1] + "\n" if own else "") + "\n".join(lines[last:])[:1200]
 
@@ -132,7 +134,7 @@ class Audit:
                 continue
             script = self.scripts / (key.replace("/", "__") + ".py")
             script.write_text(setup + code, encoding="utf-8")
-            problem = script_problem(code, target_b) if target_b is not None else None
+            problem = script_problem(code, target_b) or outcome_as_control(code) if target_b is not None else None
             if problem:
                 attempts.append({"attempt": i, "script": script.name, "error": problem})
                 feedback = prompts.FEEDBACK.format(attempt=i, problem=problem, script=code)
@@ -158,7 +160,7 @@ class Audit:
         pkg = self.tmp / "package"
         if not pkg.exists():
             shutil.copytree(self.package_dir, pkg, symlinks=True)
-            for f in self.data_files:  # the same files, also where a model tends to look for them
+            for f in self.data_files:  # for the data step: the same files, also where a model tends to look for them
                 link = self.work / Path(f).name
                 if not os.path.lexists(link):
                     link.symlink_to(pkg / f)
@@ -442,6 +444,13 @@ class Audit:
         if ok:
             self.frame_md = describe_frame(target)
             (self.out / "analysis_dataset.md").write_text(self.frame_md, encoding="utf-8")
+            new = created_variables(self.code_text, re.findall(r"^- (.+?) \(", self.frame_md, re.M))[:25]
+            self.missing = "" if not new else ("\nNOT IN df YET. The authors' code creates these; create the ones the claim needs, first:\n" +
+                                               "\n".join(f"- {n}   made by:  {line}" for n, line in new) + "\n")
+            for f in self.data_files if self.state["prep"]["source"] == "model" else []:  # reconstructions start from the prepared data, not from the raw files
+                link = self.work / Path(f).name
+                if link.is_symlink():
+                    link.unlink()
         _log(f"prep {'ok' if ok else 'FAILED'} after {len(attempts)} attempt(s)")
         return ok
 
@@ -449,7 +458,7 @@ class Audit:
         cid = c["id"]
 
         def prompt(feedback):
-            return prompts.REBUILD.format(cid=cid, description=blind_description(c), frame=self.frame_md, origin=self.frame_origin,
+            return prompts.REBUILD.format(cid=cid, description=blind_description(c), frame=self.frame_md, origin=self.frame_origin, missing=self.missing,
                                           recipes=prompts.RECIPES, code=relevant_code(self.code_text, [c], self.backend.code_chars),
                                           feedback=feedback)
 
@@ -494,7 +503,7 @@ class Audit:
             if not isinstance(v, dict) or not v.get("code"):
                 continue
             script.write_text(LOADED + v["code"], encoding="utf-8")
-            problem = script_problem(v["code"], c["b"])
+            problem = script_problem(v["code"], c["b"]) or outcome_as_control(v["code"])
             if problem:
                 out.append({"name": _no_numbers(v.get("name")), "script": script.name, "origin": "exploratory", "error": problem})
                 continue

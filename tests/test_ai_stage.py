@@ -6,7 +6,8 @@ import pytest
 from benchmarks import ai_stage
 from replicaudit import prompts
 from replicaudit.backends import Backend
-from replicaudit.inspect_pkg import relevant_code
+from replicaudit.compare import outcome_as_control
+from replicaudit.inspect_pkg import created_variables, relevant_code
 from replicaudit.pipeline import parse_variants, short_error
 
 FE = 'import pyfixest as pf\nm = pf.feols("crop ~ policy + rain | county + year", data=df, vcov={"CRV1": "county"})\nreport(m, "policy")'
@@ -79,3 +80,24 @@ def test_error_is_short():
 def test_setup_code_is_in_the_prompts_promise():
     for name in ("read", "save", "report"):
         assert re.search(rf"^def {name}\(", prompts.PRELUDE, re.M)
+
+
+def test_variables_the_authors_create_are_listed():
+    code = 'gen lwage = ln(wage)\nbysort firm: egen double m_w = mean(wage)\nd$big <- d$n > 5\nd["late"] = d.year >= 3\nd <- mutate(d, z = x + 1)\ngen age = 3\nreg lwage age if x == 3'
+    assert [n for n, _ in created_variables(code, ["age", "wage"])] == ["lwage", "m_w", "big", "late", "z"]
+    b = Scripted('df["lwage"] = np.log(df["wage"])\nd = df.dropna(subset=["school"])\nm = smf.ols("log(wage) ~ school + union + age", d).fit(cov_type="HC1")\nreport(m, "school")')
+    r = ai_stage.run(case("stata robust"), b, 1, 300, False)
+    assert r["agrees"] and "- lwage   made by:  gen lwage = ln(wage)" in b.seen[0][1]
+
+
+def test_outcome_cannot_be_its_own_control():
+    assert outcome_as_control('smf.ols("crop ~ policy + log(crop)", d)')
+    assert outcome_as_control("pf.feols('log(wage) ~ union + wage | firm', d)")
+    assert not outcome_as_control('smf.ols("log(wage) ~ union + wage_cap", d)')
+
+
+def test_a_model_is_not_a_dataset():
+    b = Scripted(MERGE)
+    b.complete = lambda k, s, u: "```python\nsave(smf.ols('wage ~ age', read('people.csv')).fit())\n```"
+    r = ai_stage.run(case("stata merge"), b, 1, 300, False)
+    assert not r["prep"] and "needs the DataFrame" in r["errors"][0]

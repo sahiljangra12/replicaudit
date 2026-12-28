@@ -114,3 +114,19 @@ def relevant_code(code_text: str, claims: list[dict], limit: int) -> str:
         out.append(p if len(p) <= room else p[:room] + "\n[cut here: the rest is not shown]")
         room -= len(p)
     return "\n\n".join(out)
+
+
+_DEFINES = [re.compile(r"^\s*(?:bys\w*\s[^:]*:\s*)?(?:g|ge|gen|gener|genera|generat|generate|egen)\s+(?:byte|int|long|float|double|str\d*\s+)?\s*(\w+)\s*=", re.M),  # Stata
+            re.compile(r"\$\s*([\w.]+)\s*(?:<-|=(?!=))"), re.compile(r"\[\[?\s*['\"]([\w.]+)['\"]\s*\]\]?\s*(?:<-|=(?!=))"),      # R, Python
+            re.compile(r"(?:mutate|transform|within|assign)\s*\([^\n]*?\b([\w.]+)\s*=(?!=)")]
+
+
+def created_variables(code_text: str, columns) -> list[tuple[str, str]]:
+    """Variables that the authors' code creates and the dataset does not have yet, each with the line that does it."""
+    have, out = {str(c) for c in columns}, {}
+    for line in code_text.splitlines():
+        for rx in _DEFINES:
+            for m in rx.finditer(line):
+                if m.group(1) not in have:
+                    out.setdefault(m.group(1), line.strip()[:200])
+    return list(out.items())

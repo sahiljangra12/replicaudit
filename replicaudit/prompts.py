@@ -13,6 +13,12 @@ import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 import statsmodels.formula.api as smf
+from numpy import exp, log, sqrt  # so that formulas such as log(y) ~ x work
+try:
+    import pyfixest as pf
+except ImportError:
+    pf = None
+ln = log
 
 PACKAGE_DIR, WORK_DIR = Path(os.environ["PACKAGE_DIR"]), Path(os.environ["WORK_DIR"])
 
@@ -37,6 +43,8 @@ def read(name):
 
 def save(df):
     """Save the prepared data and finish the preparation script."""
+    if not isinstance(df, pd.DataFrame):
+        raise TypeError(f"save() needs the DataFrame, not a {type(df).__name__}. Fit no model in this script.")
     df.to_parquet(WORK_DIR / "analysis.parquet")
     print("RESULT_JSON: " + json.dumps({"rows": int(len(df)), "cols": int(df.shape[1])}))
 
@@ -60,7 +68,7 @@ SYSTEM = """You are a careful replication engineer for empirical research papers
 You write plain Python 3 scripts (pandas, numpy, statsmodels, pyfixest, scipy, pyreadstat are installed).
 Rules:
 - Setup code runs before your script. It has already imported json, os, numpy as np, pandas as pd,
-  statsmodels.formula.api as smf and statsmodels.api as sm, and defined the helpers named in the task.
+  statsmodels.formula.api as smf, statsmodels.api as sm and pyfixest as pf, and defined the helpers named in the task.
   Do not repeat it. Import anything else you use.
 - Reply with exactly one ```python code block, then at most three short lines of notes.
 - Read data only as the task says. Never use the network.
@@ -96,6 +104,10 @@ authors' own data preparation (merges, new variables, dropped rows) as closely a
 Ready to use:
 - read("file name") returns a data file of the package as a DataFrame. Data files: {files}
 - save(df) saves the finished dataset. Your script must end with it.
+- Stata `merge m:1 id using b`:  df = a.merge(b, on="id", how="outer"); with `keep(match)`: how="inner"
+- Stata `gen lw = ln(w)`:  df["lw"] = np.log(df["w"]);  Stata `drop if x < 5`:  df = df[~(df["x"] < 5)]
+
+Only build the data. Do not fit any model in this script: another script does that.
 
 CLAIMS TO SUPPORT:
 {claims}
@@ -112,8 +124,9 @@ RECIPES = """How common commands are written here (y, x, z, id, year stand for t
 - Stata `logit y x` or R `glm(y ~ x, family = binomial)`:  m = smf.logit("y ~ x", data=d).fit(disp=0)
 - Stata `poisson y x`:  m = smf.poisson("y ~ x", data=d).fit(disp=0)
 - Fixed effects, as in Stata `reghdfe y x, absorb(id year) vce(cluster id)` or R `feols(y ~ x | id + year)`:
-  import pyfixest as pf; m = pf.feols("y ~ x | id + year", data=d, vcov={"CRV1": "id"})
-- An interaction term is named "x:z". A log inside a formula is np.log(x), and the term is then named "np.log(x)".
+  m = pf.feols("y ~ x | id + year", data=d, vcov={"CRV1": "id"})
+- Stata `gen lw = ln(w)`:  df["lw"] = np.log(df["w"]);  Stata `drop if x < 5`:  df = df[~(df["x"] < 5)]
+- An interaction is x:z, a square is I(x**2), a log is log(x). The coefficient has the same name as in the formula.
 - Drop rows with a missing value in any column of the model first: d = df.dropna(subset=["y", "x", "z"])"""
 
 REBUILD = """Write a script that estimates this one claim.
@@ -122,7 +135,7 @@ CLAIM {cid}: {description}
 The reported value is withheld from you on purpose. Follow the authors' specification; do not search for a value.
 
 Ready to use:
-- df is the dataset described below, already loaded. {origin}
+- df is the dataset described below, already loaded. Do not read any file. {origin}
 - report(m, "coefficient name", outcome="...", estimator="...", notes=["..."]) prints the result of a fitted model m
   (statsmodels or pyfixest). Your script must end with it. In notes, list each decision: missing values,
   weights, standard errors, fixed effects.
@@ -134,7 +147,7 @@ conditions), then run that command with all its controls and its kind of standar
 
 DATASET df:
 {frame}
-
+{missing}
 AUTHORS' CODE:
 <package>
 {code}
@@ -150,6 +163,8 @@ ROBUST = """This script estimates claim {cid} ({description}):
 Write {k} variants that a careful referee would ask for: different but defensible choices for controls, sample,
 fixed effects, clustering, outcome measurement or outliers, and checks for measurement problems in the data.
 Each is a full script that starts from df (already loaded) and ends with report(...) for the same coefficient.
+Keep every control, fixed effect and sample rule of the script, except the one thing the variant changes.
+Never use the outcome, or a variable made from it, as a control.
 Choose checks for the assumption they test, not for the answer they might give. All of them will be reported.
 
 {recipes}

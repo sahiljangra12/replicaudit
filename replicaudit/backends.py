@@ -7,6 +7,7 @@ any run can later be replayed exactly with ReplayBackend.
 from __future__ import annotations
 
 import os
+import re
 import time
 import urllib.parse
 from pathlib import Path
@@ -66,10 +67,12 @@ class OpenAICompatBackend(Backend):
             self.code_chars = int(os.environ.get("LLM_CODE_CHARS", 14000))
 
     def complete(self, key, system, user):
+        # The first answer is the most likely one. A retry must be able to differ, or a small model repeats its mistake.
+        again = re.search(r"/attempt([2-9]|\d{2,})$", key)
         r = self.client.chat.completions.create(
             model=self.model,
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
-            temperature=0,
+            temperature=0.5 if again else 0, seed=int(again.group(1)) if again else 1,
             max_tokens=int(os.environ.get("LLM_MAX_TOKENS", 4000)),
         )
         return r.choices[0].message.content or ""
