@@ -5,9 +5,9 @@ authors:
   - name: "Sahil"
     affiliation: "Johns Hopkins University"
     email: "sfnu1@jh.edu"
-version: "0.2.0"
+version: "0.3.0"
 date-released: "2026-11-26"
 license: MIT
 repository-code: "https://github.com/sahiljangra12/replicaudit"
-url: "https://sahiljangra12.github.io/replicaudit/"
+url: "https://sahillab.com/replicaudit/"
 keywords: [reproducibility, replication, robustness, open science, large language models]

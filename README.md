@@ -24,7 +24,7 @@ Website (GitHub Pages)  ──►  intake function (Netlify, free)  ──►  r
 
 * **No account needed** to submit. The visitor never leaves the website.
 * **Estimates to check** can be typed, pasted from a spreadsheet, picked from suggestions (the website reads the PDF's tables in the browser), or left empty (the same table reader runs on the server).
-* **Free:** standard GitHub Actions runners are free on public repositories, and the intake function fits in Netlify's free plan. The AI stage uses an open-source model (`qwen2.5-coder:7b` by default, set by the `OLLAMA_MODEL` variable) served by Ollama on the runner. If an `ANTHROPIC_API_KEY` secret is added, Claude is used instead.
+* **Free:** standard GitHub Actions runners are free on public repositories, and the intake function fits in Netlify's free plan. The AI stage uses an open-source model (`qwen2.5-coder:3b` by default, set by the `OLLAMA_MODEL` variable) served by Ollama on the runner. If an `ANTHROPIC_API_KEY` secret is added, Claude is used instead.
 * **Stata:** there is no free Stata, so Stata analyses are translated to Python by the AI stage.
 
 ## Maintainer setup (once)
