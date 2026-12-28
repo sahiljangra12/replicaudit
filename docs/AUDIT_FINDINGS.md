@@ -2,7 +2,7 @@
 
 Baseline: commit `6afa0b2` (0.2.0), 28 December 2026. 13 of 13 existing tests passed. Live site: `sahillab.com/replicaudit` (the old `github.io` address redirects there; the domain is set outside this repository, which has no CNAME file).
 
-"Fixed" means fixed on the branch `upgrade/verification-engine-v2`. Production has not changed.
+"Fixed" means released in 0.3.0 or 0.3.1.
 
 ## P0: critical
 
@@ -21,7 +21,7 @@ No audit in the registry was affected by 1 to 4: none has been published, and th
 
 | # | Finding | Status |
 |---|---|---|
-| 7 | **Submissions are down on the live site.** It moved to `sahillab.com`, but the intake API allows only `github.io`, so every visitor sees "Submissions are paused". | Fixed on the branch; needs the merge to take effect |
+| 7 | **Submissions are down on the live site.** It moved to `sahillab.com`, but the intake API allows only `github.io`, so every visitor sees "Submissions are paused". | Fixed and checked live |
 | 8 | **Waiting requests could be dropped.** One shared concurrency group keeps a single pending run and cancels older ones. | Fixed: one group per request, plus back-pressure |
 | 9 | "Close" accepted 5% deviation for every field and estimator. | Removed |
 | 10 | p-values and stars assumed a normal distribution, whatever the test. | Removed: p-values need a known distribution |
@@ -33,6 +33,8 @@ No audit in the registry was affected by 1 to 4: none has been published, and th
 | 16 | Publishing needed no decision on individual estimates. | Fixed: every claim needs one |
 | 17 | Long lists of estimates were cut without notice. | Fixed: clear error |
 | 18 | Every results push could trigger a Netlify deploy, which uses paid credits. | Fixed: deploys only when `netlify/` changes |
+| 29 | **Requests waited for hours.** The site promised pickup every 5 minutes; GitHub ran the schedule 3 to 7 hours apart. | Text corrected. Immediate start is built and needs one token |
+| 30 | Found in the live check: AI scripts could not be opened by the isolated user on GitHub's runners. | Fixed |
 
 ## P2: important
 
@@ -51,6 +53,6 @@ No audit in the registry was affected by 1 to 4: none has been published, and th
 
 ## P3: optional
 
-- 29: side-by-side LaTeX and HTML tables are searched for numbers only. Open.
-- 30: OCR for scanned PDFs. Open.
-- 31: a reviewer interface in the browser; review is on the command line. Open.
+- 31: side-by-side LaTeX and HTML tables are searched for numbers only. Open.
+- 32: OCR for scanned PDFs. Open.
+- 33: a reviewer interface in the browser; review is on the command line. Open.

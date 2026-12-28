@@ -56,8 +56,10 @@ class Audit:
                  max_attempts=4, robustness="main", n_robust=8, timeout=900, pdfs=None, run_code=True):
         self.out = Path(out_dir).resolve()
         self.out.mkdir(parents=True, exist_ok=True)
-        self.work = self.out / "work"
-        self.work.mkdir(exist_ok=True)
+        # The isolated user cannot reach a private home folder such as /home/runner, so scripts run from /tmp.
+        self.tmp = Path(tempfile.mkdtemp(prefix="audit_"))
+        self.work = self.tmp / "work"
+        self.work.mkdir()
         self.scripts = self.out / "scripts"
         self.scripts.mkdir(exist_ok=True)
         self.backend = LoggingBackend(backend, self.out / "llm_log") if backend else None
@@ -67,7 +69,6 @@ class Audit:
         self.paper, self.claims_path = paper, claims
         self.max_attempts, self.robustness, self.n_robust = max_attempts, robustness, n_robust
         self.timeout = timeout
-        self.env = {"PACKAGE_DIR": self.package_dir, "WORK_DIR": self.work}
         self.state = {"package": str(self.package_dir), "paper": str(paper) if paper else None,
                       "backend": backend.name if backend else "none", "model": getattr(backend, "model", None),
                       "started": time.strftime("%Y-%m-%d %H:%M"), "environment": provenance.environment(),
@@ -108,7 +109,7 @@ class Audit:
                 attempts.append({"attempt": i, "script": script.name, "error": problem})
                 feedback = prompts.FEEDBACK.format(attempt=i, problem=problem, script=code)
                 continue
-            r = run_script(script, self.work, self.env, self.timeout)
+            r = self._run_script(script)
             att = {"attempt": i, "script": script.name, "seconds": round(r.seconds, 1)}
             if not r.ok:
                 att["error"] = r.error[-3000:]
@@ -125,8 +126,22 @@ class Audit:
             return r, attempts, code
         return None, attempts, None
 
+    def _run_script(self, script):
+        pkg = self.tmp / "package"
+        if not pkg.exists():
+            shutil.copytree(self.package_dir, pkg, symlinks=True)
+        here = self.tmp / "scripts"
+        here.mkdir(exist_ok=True)
+        return run_script(Path(shutil.copy(script, here)), self.work, {"PACKAGE_DIR": pkg, "WORK_DIR": self.work}, self.timeout)
+
     # ----------------------------------------------------------------- stages
     def run(self):
+        try:
+            return self._run()
+        finally:
+            shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _run(self):
         self.t0 = time.time()
         _log(f"inspecting package {self.package_dir}")
         profile = profile_package(self.package_dir)
@@ -184,6 +199,7 @@ class Audit:
                 c["rebuilt"] = {"b": num.get("computed_b"), "se": num.get("computed_se"), "n": sel.get("n")}
         self.state["finished"] = time.strftime("%Y-%m-%d %H:%M")
         self.state["finished_utc"] = provenance.now()
+        self.state["ai_scripts_ran"] = sum("result" in a for c in self.claims for a in c.get("attempts") or [])
         self.state["llm_calls"] = self.backend.calls if self.backend else 0
         self.state["llm_usage"] = self.backend.usage if self.backend else None
         u = resource.getrusage(resource.RUSAGE_CHILDREN)
@@ -425,7 +441,7 @@ class Audit:
             if problem:
                 out.append({"name": _no_numbers(v.get("name")), "script": script.name, "origin": "exploratory", "error": problem})
                 continue
-            r = run_script(script, self.work, self.env, self.timeout)
+            r = self._run_script(script)
             row = {"name": _no_numbers(v.get("name")), "why": _no_numbers(v.get("why")), "assumption": _no_numbers(v.get("assumption")),
                    "changes_estimand": bool(v.get("changes_estimand")), "origin": "exploratory", "script": script.name}
             if r.ok:

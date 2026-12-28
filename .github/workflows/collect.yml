@@ -1,7 +1,8 @@
 name: Collect requests
 
-# Runs every 5 minutes and, while running, checks every 20 seconds, so new requests start within
-# about a minute. Picks up requests sent through the website and starts an audit for each.
+# Asks GitHub for a run every 5 minutes, but GitHub delays schedules: gaps of 3 to 7 hours were seen in December 2026.
+# The intake API can start this job at once if GITHUB_DISPATCH_TOKEN is set in Netlify. While running, it checks every 20 seconds.
+# Picks up requests sent through the website and starts an audit for each.
 # No secrets: the intake API recognises this workflow by GitHub's own OIDC identity token.
 on:
   schedule:

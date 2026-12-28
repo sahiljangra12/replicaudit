@@ -8,7 +8,7 @@ Merging to `main` deploys everything: `pages.yml` builds the website, and Netlif
 2. Submit `https://github.com/sahiljangra12/replicaudit/tree/main/examples/demo-package` with the DOI and estimates of your choice. Watch the three jobs. The log of "Install tools" must say `isolation: namespace`.
 3. Submit once more with an uploaded file. Check that the artifact `materials` holds only `bundle.enc`, and that `authors_run/` in the results holds only `run_log.txt`.
 
-Steps 2 and 3 were **not** tested in production, because the intake API accepts only workflows on `main`.
+All three were done in production on 28 December 2026. See the changelog for what they turned up.
 
 ## Optional settings
 
@@ -16,6 +16,7 @@ Steps 2 and 3 were **not** tested in production, because the intake API accepts 
 |---|---|---|
 | `ANTHROPIC_API_KEY` | secret | use Claude instead of the local model (costs money) |
 | `OLLAMA_MODEL`, `REPLICAUDIT_MODEL` | variable | which model |
+| `GITHUB_DISPATCH_TOKEN` | Netlify variable | starts audits at once; fine-grained token for this repository only, permission "Actions: read and write" |
 | `SITE_URL` | variable | address used in request comments |
 
 ## Local setup

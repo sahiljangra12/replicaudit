@@ -29,6 +29,11 @@ out.other = (await h(new Request(U + "health", { headers: { origin: "https://evi
 const up = n => call(`upload?rid=${id}&name=${n}&part=1&parts=1`, { method: "POST", body: "data" })
 out.upload = await up("a.zip"); out.exe = await up("a.exe"); out.dots = await up("..%2F..%2Fx.zip")
 out.submit = await post("submit", form)
+process.env.GITHUB_DISPATCH_TOKEN = "t"; let seen: any = null
+globalThis.fetch = (async (u: any, o: any) => { seen = [String(u), o.headers.Authorization, o.body]; return new Response(null, { status: 204 }) }) as any
+out.woken = await post("submit", { ...form, rid: "aaaaaaaaaaaaaaaa" }); out.wake = seen
+globalThis.fetch = (async () => { throw new Error("down") }) as any
+out.asleep = await post("submit", { ...form, rid: "bbbbbbbbbbbbbbbb" })
 out.replace = await up("a.zip"); out.again = await post("submit", form)
 out.missing = await post("submit", { title: "T" }); out.long = await post("submit", { ...form, rid: "", claims: "x".repeat(50000) })
 out.anon = await call("pending"); out.files = await call("files?rid=" + id)
@@ -54,7 +59,8 @@ def test_intake(tmp_path):
     assert o["old"] == "https://sahiljangra12.github.io" and o["other"] != "https://evil.example"
     assert o["upload"][0] == 200 and o["exe"][0] == 400 and "/" not in o["dots"][2]["ref"].removeprefix("upload://00112233aabbccdd/")
     assert o["submit"][0] == 200 and o["replace"][0] == 409 and o["again"][0] == 409   # nothing changes after sending
+    assert o["woken"][0] == 200 and o["wake"][0].endswith("/collect.yml/dispatches") and o["asleep"][0] == 200   # a failed wake-up loses nothing
     assert o["missing"][0] == 400 and o["long"][0] == 400
     assert o["anon"][0] == o["files"][0] == o["branch"][0] == 401                # uploads are readable by the main workflow only
-    assert o["pending"][2][0]["title"] == "[Audit] T" and "External AI processing\n\nno" in o["pending"][2][0]["body"]
+    assert len(o["pending"][2]) == 3 and o["pending"][2][0]["title"] == "[Audit] T" and "External AI processing\n\nno" in o["pending"][2][0]["body"]
     assert o["done"][2]["deleted"] == 2 and o["after"][2] == []
