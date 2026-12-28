@@ -5,10 +5,13 @@ run-name: "Audit request #${{ github.event.issue.number || inputs.issue }}"
 # Every step has a hard limit of 5 minutes, so a whole audit takes about 10-15 minutes at most.
 #   1. 'fetch' downloads the materials, checks there is enough to audit, and stops early with a clear
 #      message if not. It is the only job that can read uploaded files (via GitHub's OIDC identity).
-#   2. 'audit' runs the authors' own code (5 min limit), then the AI stage (5 min limit): Claude if the
-#      ANTHROPIC_API_KEY secret exists, otherwise a free open-source model on this machine. It has no
-#      credentials. The free model is installed in the background while the other tools install.
-#   3. 'publish' saves the results and rebuilds the website.
+#   2. 'audit' starts at the same time. It makes a one-time key pair and hands 'fetch' the public half, so the
+#      materials travel between the two machines encrypted: artifacts of a public repository are not private.
+#      It then runs the authors' code (5 min limit) and the AI stage (5 min limit): Claude if the
+#      ANTHROPIC_API_KEY secret exists, otherwise a free open-source model on this machine.
+#      Submitted code runs as a separate user without privileges, credentials or network access
+#      (replicaudit/isolation.py). If that isolation is not available, nothing is run.
+#   3. 'publish' saves the results and rebuilds the website. It runs no submitted code.
 on:
   issues:
     types: [opened, labeled]
@@ -18,8 +21,9 @@ on:
         description: Request (issue) number to run again
         required: true
 
+# One group per request. A single shared group would keep only the newest waiting request and cancel the others.
 concurrency:
-  group: audits
+  group: audit-${{ github.event.issue.number || inputs.issue }}
   cancel-in-progress: false
 
 jobs:
@@ -32,6 +36,7 @@ jobs:
     timeout-minutes: 8
     permissions:
       contents: read
+      actions: read
       issues: write
       id-token: write   # proves to the intake API that this is ReplicAudit; this job runs no submitted code
     outputs:
@@ -77,11 +82,22 @@ jobs:
           if [ "$ok" = "true" ]; then
             tar -czf "$RUNNER_TEMP/bundle.tgz" -C "$RUNNER_TEMP" materials -C "$GITHUB_WORKSPACE" "audits/$slug"
           fi
+      - name: Encrypt the materials for the audit job
+        if: steps.fetch.outputs.ok == 'true'
+        timeout-minutes: 4
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 45); do
+            gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n public-key -D "$RUNNER_TEMP/pub" 2>/dev/null && break; sleep 5
+          done
+          tools/handoff.sh seal "$RUNNER_TEMP/pub/pub.pem" "$RUNNER_TEMP/bundle.tgz" "$RUNNER_TEMP/bundle.enc"
+          rm "$RUNNER_TEMP/bundle.tgz"
       - uses: actions/upload-artifact@v4
         if: steps.fetch.outputs.ok == 'true'
         with:
           name: materials
-          path: ${{ runner.temp }}/bundle.tgz
+          path: ${{ runner.temp }}/bundle.enc
           retention-days: 1
       # Not enough material (or the download failed): skip the audit and publish the reason at once.
       - uses: actions/upload-artifact@v4
@@ -99,21 +115,31 @@ jobs:
           gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body "ReplicAudit could not download the materials within 5 minutes. Please check the links, or upload the files directly." || true
 
   audit:
-    needs: fetch
-    if: needs.fetch.outputs.ok == 'true'
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (contains(github.event.issue.labels.*.name, 'audit-request') &&
+       (github.event.action == 'opened' || github.event.label.name == 'run-audit'))
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     permissions:
       contents: read
+      actions: read
+    outputs:
+      ok: ${{ steps.wait.outputs.ok }}
     env:
-      SLUG: ${{ needs.fetch.outputs.slug }}
-      LANG_FOUND: ${{ needs.fetch.outputs.lang }}
       OLLAMA_MODEL: ${{ vars.OLLAMA_MODEL || 'qwen2.5-coder:3b' }}
       HAS_CLAUDE: ${{ secrets.ANTHROPIC_API_KEY != '' }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Make a one-time key pair
+        run: tools/handoff.sh keygen "$RUNNER_TEMP/handoff"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-key
+          path: ${{ runner.temp }}/handoff/pub.pem
+          retention-days: 1
       - uses: actions/cache@v4
         if: env.HAS_CLAUDE != 'true'
         with:
@@ -129,38 +155,57 @@ jobs:
             for i in $(seq 1 30); do curl -s localhost:11434/api/tags >/dev/null && break; sleep 2; done
             OLLAMA_MODELS=$HOME/.ollama/models ollama pull "$OLLAMA_MODEL" && touch "$RUNNER_TEMP/model-ready"
           ' > "$RUNNER_TEMP/model-setup.log" 2>&1 &
-      - uses: actions/download-artifact@v4
-        with:
-          name: materials
-          path: ${{ runner.temp }}
+      - name: Wait for the materials
+        id: wait
+        timeout-minutes: 9
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          job() { gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" -q '.jobs[] | select(.name=="fetch") | .status'; }
+          while :; do
+            status=$(job || true)
+            if gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n materials -D "$RUNNER_TEMP/in" 2>/dev/null; then echo "ok=true" >> "$GITHUB_OUTPUT"; break; fi
+            if [ "$status" = "completed" ]; then echo "ok=false" >> "$GITHUB_OUTPUT"; echo "Nothing to audit; see the fetch job."; break; fi
+            sleep 6
+          done
       - name: Unpack the materials
+        if: steps.wait.outputs.ok == 'true'
         timeout-minutes: 3
         run: |
+          tools/handoff.sh open "$RUNNER_TEMP/handoff/key.pem" "$RUNNER_TEMP/in/bundle.enc" "$RUNNER_TEMP/bundle.tgz"
+          rm -r "$RUNNER_TEMP/handoff" "$RUNNER_TEMP/in"
           tar -xzf "$RUNNER_TEMP/bundle.tgz" -C "$RUNNER_TEMP" materials
-          tar -xzf "$RUNNER_TEMP/bundle.tgz" -C "$GITHUB_WORKSPACE" "audits/$SLUG"
+          tar -xzf "$RUNNER_TEMP/bundle.tgz" -C "$GITHUB_WORKSPACE" audits
           rm "$RUNNER_TEMP/bundle.tgz"
+          python3 -c "import json;print('SLUG='+json.load(open('$RUNNER_TEMP/materials/state.json'))['slug'])" >> "$GITHUB_ENV"
+          lang=$(python3 -c "from pathlib import Path;from replicaudit.runcode import detect;print(detect(Path('$RUNNER_TEMP/materials/package')).get('language') or '')" 2>/dev/null || true)
+          echo "LANG_FOUND=$lang" >> "$GITHUB_ENV"
       - uses: actions/setup-python@v5
+        if: steps.wait.outputs.ok == 'true'
         with:
           python-version: "3.12"
           cache: pip
       - uses: r-lib/actions/setup-r@v2
-        if: env.LANG_FOUND == 'R'
+        if: steps.wait.outputs.ok == 'true' && env.LANG_FOUND == 'R'
         with:
           use-public-rspm: true
       - uses: actions/setup-node@v4
+        if: steps.wait.outputs.ok == 'true'
         with:
           node-version: "20"
       - name: Install tools
+        if: steps.wait.outputs.ok == 'true'
         timeout-minutes: 5
         run: |
           pip install -q -r requirements.txt
+          python -c "from replicaudit import isolation; print('isolation:', isolation.level())"
           if find "$RUNNER_TEMP/materials/package" -name '*.ipynb' | grep -q .; then
             pip install -q jupyter nbconvert ipykernel
           fi
           npm install --prefix tools --ignore-scripts --no-optional --silent
           if [ "$LANG_FOUND" = "R" ]; then Rscript -e 'install.packages(c("rmarkdown","knitr"), quiet=TRUE)' || true; fi
       - name: Wait for the free model (at most 5 minutes)
-        if: env.HAS_CLAUDE != 'true'
+        if: steps.wait.outputs.ok == 'true' && env.HAS_CLAUDE != 'true'
         timeout-minutes: 5
         continue-on-error: true
         run: |
@@ -168,8 +213,10 @@ jobs:
           echo "The model did not get ready in time; continuing without the AI stage."; cat "$RUNNER_TEMP/model-setup.log" | tail -20
 
       - name: Step 2 — run the audit (authors' code ≤ 5 min, then AI stage ≤ 5 min)
+        if: steps.wait.outputs.ok == 'true'
         timeout-minutes: 12
         env:
+          REPLICAUDIT_REQUIRE_ISOLATION: "1"
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           REPLICAUDIT_MODEL: ${{ vars.REPLICAUDIT_MODEL }}
           AUTHORS_CODE_TIMEOUT: "300"
@@ -184,8 +231,13 @@ jobs:
             --timeout 120 --max-attempts 2 --n-robust 4
           rm -rf "$RUNNER_TEMP/materials"
 
+      # Runs even when the step above was stopped at its limit: nothing private may reach the public artifact.
+      - name: Remove private material
+        id: clean
+        if: always() && steps.wait.outputs.ok == 'true' && env.SLUG != ''
+        run: python -m replicaudit clean "audits/$SLUG"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.clean.outcome == 'success'
         with:
           name: audit-result
           path: audits/${{ env.SLUG }}
@@ -222,7 +274,7 @@ jobs:
           gh workflow run pages.yml -R "$GITHUB_REPOSITORY" || true
           status=$(python3 -c "import json;print(json.load(open('audits/$SLUG/submission.json')).get('status',''))")
           reason=$(python3 -c "import json;print(json.load(open('audits/$SLUG/submission.json')).get('error','')[:600])")
-          url="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/status.html?r=$ISSUE"
+          url="${{ vars.SITE_URL || 'https://sahillab.com/replicaudit' }}/status.html?r=$ISSUE"
           case "$status" in
             "could not fetch"|"not enough material"|"needs estimates")
               gh issue edit "$ISSUE" -R "$GITHUB_REPOSITORY" --add-label audit-failed --remove-label running || true

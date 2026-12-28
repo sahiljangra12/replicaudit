@@ -44,7 +44,7 @@
     if (p && p.status !== "queued") {
       return [90 + 9 * stepsDone(p), "Publishing the results, charts and report…", p.status === "completed"];
     }
-    if (a && a.status !== "queued") {
+    if (a && a.status !== "queued" && !(f && f.status !== "completed")) {   // both jobs start together
       var st = a.steps || [], run = null, before = 0, total = 0;
       st.forEach(function (x) { if (/run the audit/i.test(x.name)) run = x; });
       if (run && run.status === "completed") return [89, "Audit finished; saving the results…", false];
@@ -57,7 +57,7 @@
       return [25 + 25 * (total ? before / total : 0), "Preparing the computer: installing R, Python and the free model (≤ 5 min)…", false];
     }
     if (f && f.status !== "queued") return [10 + 15 * stepsDone(f), "Downloading the paper, data and code, and checking there is enough to audit…", false];
-    return [10, "Waiting in line. Audits run one at a time.", false];
+    return [10, "Waiting in line.", false];
   }
 
   // What each stage does, tied to the job or step that really does it.

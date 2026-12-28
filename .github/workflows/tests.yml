@@ -17,6 +17,76 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -r requirements.txt pytest
-      - run: python -m pytest -q tests
-      - run: python -m replicaudit site --audits audits --out _site --include-drafts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: any::fixest, any::plm, any::lmtest, any::sandwich, any::survival
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: npm install --prefix tools --ignore-scripts --no-optional --silent
+      - name: Unit, reference, safety and end-to-end tests
+        run: python -m pytest -q -rs tests
+      - name: Benchmark (fails on any incorrect "reproduced")
+        run: python -m benchmarks.run --out "$RUNNER_TEMP/benchmark.json"
+      - name: Report typesetting
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended lmodern latexmk
+          python -m replicaudit report-pdf examples/demo-audit --out "$RUNNER_TEMP/report" | tee /dev/stderr | grep -q "report.pdf"
+      - name: Website, accessibility and user flows
+        run: |
+          python -m replicaudit site --audits audits --out _site
+          python -m playwright install --with-deps chromium
+          python tests/ui/check_site.py _site
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-evidence
+          path: |
+            ${{ runner.temp }}/benchmark.json
+            ${{ runner.temp }}/report/report.pdf
+          retention-days: 14
+
+  # The encrypted hand-off of audit.yml, between two real machines.
+  handoff-audit:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: tools/handoff.sh keygen "$RUNNER_TEMP/handoff"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-public-key
+          path: ${{ runner.temp }}/handoff/pub.pem
+          retention-days: 1
+      - run: |
+          for i in $(seq 1 60); do gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n test-materials -D "$RUNNER_TEMP/in" 2>/dev/null && break; sleep 5; done
+          ! grep -aq "private farm data" "$RUNNER_TEMP/in/bundle.enc"
+          tools/handoff.sh open "$RUNNER_TEMP/handoff/key.pem" "$RUNNER_TEMP/in/bundle.enc" "$RUNNER_TEMP/out"
+          grep -q "private farm data" "$RUNNER_TEMP/out"
+  handoff-fetch:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          echo "private farm data" > "$RUNNER_TEMP/plain"
+          for i in $(seq 1 60); do gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n test-public-key -D "$RUNNER_TEMP/pub" 2>/dev/null && break; sleep 5; done
+          tools/handoff.sh seal "$RUNNER_TEMP/pub/pub.pem" "$RUNNER_TEMP/plain" "$RUNNER_TEMP/bundle.enc"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-materials
+          path: ${{ runner.temp }}/bundle.enc
+          retention-days: 1

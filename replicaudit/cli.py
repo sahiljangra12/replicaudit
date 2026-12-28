@@ -145,6 +145,8 @@ def main(argv=None):
     bd = sub.add_parser("bundle", help="zip everything public about one audit")
     bd.add_argument("audit_dir")
     bd.add_argument("--out")
+    cl = sub.add_parser("clean", help="remove everything from an audit folder that must not be published")
+    cl.add_argument("audit_dir")
     sub.add_parser("methods", help="print the registry of supported methods")
 
     pb = sub.add_parser("publish", help="publish an audit once every claim has a reviewer's decision (writes review.md if missing)")
@@ -178,6 +180,15 @@ def main(argv=None):
     if a.cmd == "methods":
         from .methods import markdown
         print(markdown())
+        return
+    if a.cmd == "clean":
+        from . import privacy
+        d = Path(a.audit_dir)
+        sub = json.loads((d / "submission.json").read_text())
+        gone = privacy.prepare_for_publication(d, privacy.is_private(sub))
+        if (d / "audit.json").exists() and (gone or not (d / "manifest.json").exists()):
+            provenance.write(d, json.loads((d / "audit.json").read_text()), sub)
+        print(f"removed {len(gone)} files")
         return
     if a.cmd == "verify":
         from .provenance import verify

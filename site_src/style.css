@@ -362,3 +362,9 @@ html body nav.nav a.brand::before{content:"";display:block;position:static;flex:
 @media (min-width:1800px){.wrap.wide,.nav .wrap,footer .wrap{max-width:1280px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 @media print{.js .ev:not(.open){display:table-row}.ev-in{position:static;width:auto}.ev-btn,.copy,.chart-dl,.btns,.dl{display:none}.table,.card,.chart{box-shadow:none;break-inside:avoid}.table{overflow:visible}.sec{padding:24px 0}}
+/* text on tinted backgrounds: the same hues, just dark (or light) enough for WCAG AA */
+:root{--t-good:#166b2d;--t-mixed:#964300;--t-bad:#b90012;--t-none:#5f5f64;--t-info:#0058b0}
+[data-theme="dark"]{--t-good:#30d158;--t-mixed:#ff9f0a;--t-bad:#ff7a70;--t-none:#b4b4b9;--t-info:#6cb6ff}
+.t-good,.detect.ok{color:var(--t-good)}.t-mixed,.sg .warn{color:var(--t-mixed)}.t-bad,.detect.bad{color:var(--t-bad)}.t-none{color:var(--t-none)}.t-info{color:var(--t-info)}
+.eyebrow{color:var(--link)}.eyebrow.muted{color:var(--ink-2)}
+.kv dd a,.note a,.ekv a{text-decoration:underline;text-underline-offset:2px}

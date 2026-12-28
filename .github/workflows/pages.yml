@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pandas matplotlib
+      - run: pip install pandas matplotlib openpyxl
       - name: LaTeX (only when there is a published audit to typeset)
         run: |
           if grep -l '"status": "published"' audits/*/submission.json >/dev/null 2>&1; then
