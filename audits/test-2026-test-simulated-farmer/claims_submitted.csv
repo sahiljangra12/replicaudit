@@ -1,5 +1,0 @@
-id,description,b,se,n,main,outcome,variable,table,column,page,stars,ci_low,ci_high,source,extraction_notes
-A1, Training on log income, 0.082, 0.031, 1176, yes, log(income), trained
-A2, Log land on log income (planted error), 0.364, 0.031, 1176, no, log(income), log(land)
-A3, Training on adoption (planted wrong N), 0.621, 0.117, 1300, no, adopted, trained
-A4, Training on yield (several models), 0.289, 0.051, , no, yield_t, trained
