@@ -1,0 +1,5 @@
+id,description,table,column,outcome,variable,paper_b,paper_se,paper_n,computed_b,computed_se,computed_n,verdict,numeric,specification,evidence,execution,file,line,candidates,attempts
+A1,Training on log income,,,log(income),trained,0.082,0.031,1176,0.08216,0.031042,1176,reproduced,agrees,verified,complete,A,main.R.stdout.txt,35,1,0
+A2,Log land on log income (planted error),,,log(income),log(land),0.364,0.031,1176,0.346139,0.030809,1176,discrepancy,differs,verified,complete,A,main.R.stdout.txt,37,1,0
+A3,Training on adoption (planted wrong N),,,adopted,trained,0.621,0.117,1300,0.62072,0.11697,1200,sample_differs,agrees,verified,complete,A,main.R.stdout.txt,53,1,0
+A4,Training on yield (several models),,,yield_t,trained,0.289,0.051,,,,,ambiguous,several candidates,ambiguous,partial,A,,,3,0

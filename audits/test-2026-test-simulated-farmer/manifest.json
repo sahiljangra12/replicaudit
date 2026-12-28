@@ -1,0 +1,329 @@
+{
+  "audit_id": "ra-cf4d9c92f60b498a",
+  "methodology_version": "2.0",
+  "engine_version": "0.3.1",
+  "created": "2026-12-28T11:48:30+00:00",
+  "started": "2026-12-28T11:47:32+00:00",
+  "finished": "2026-12-28T11:48:30+00:00",
+  "paper": {
+    "title": "TEST: Simulated farmer training (link)",
+    "doi": "10.5555/replicaudit-live-test-1",
+    "source": null,
+    "sha256": null,
+    "version": null
+  },
+  "package": {
+    "source": "https://github.com/sahiljangra12/replicaudit/tree/main/examples/demo-package",
+    "resolved_url": "https://github.com/sahiljangra12/replicaudit/tree/main/examples/demo-package",
+    "kind": "github",
+    "revision": "0d2e04d048553b3dba2cdcd9b1c274ff605aa8d0",
+    "retrieved": "2026-12-28T11:45:24+00:00",
+    "sha256_of_manifest": "d5985074fcfe3567eabf9d007d98ee8063babc35069a22ee0ac9fac9b3b26cbb",
+    "files": [
+      {
+        "path": "README.md",
+        "bytes": 188,
+        "sha256": "557f2a4d529c4b08f005432c5dfe07638fd73808c613157c6356783b821ac100"
+      },
+      {
+        "path": "farms.csv",
+        "bytes": 51468,
+        "sha256": "e7bc69690c12436ccf7161fb4b84e97377c9227b7ca958bc89f3e163f81e76a5"
+      },
+      {
+        "path": "main.R",
+        "bytes": 500,
+        "sha256": "2b2bdd43eb7c9040317e9fded04f008953961a0ba2030905073a280815e1f0b8"
+      },
+      {
+        "path": "make_data.py",
+        "bytes": 775,
+        "sha256": "38cebf3a7de06f62abdda21d9ea6b093a7a71e0fd4bfcbbde624bccdf612cd70"
+      }
+    ]
+  },
+  "execution": {
+    "language": "R",
+    "status": "ran",
+    "execution": "A",
+    "ran": [
+      {
+        "script": "main.R",
+        "exit": 0,
+        "seconds": 0.3,
+        "stdout": "main.R.stdout.txt",
+        "stderr": "main.R.stderr.txt"
+      }
+    ],
+    "changes": [],
+    "installed": {
+      "requested": []
+    },
+    "randomness": {
+      "uses_random_numbers": [],
+      "sets_seed": [],
+      "unseeded": false
+    },
+    "not_run": {
+      "Python": [
+        "make_data.py"
+      ]
+    },
+    "isolation": "namespace",
+    "network": false,
+    "replay": null
+  },
+  "environment": {
+    "replicaudit": "0.3.1",
+    "methodology": "2.0",
+    "prompts": "2",
+    "python": "3.12.16",
+    "platform": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+    "cpu": "x86_64",
+    "cores": 4,
+    "packages": {
+      "annotated-types": "0.9.0",
+      "anthropic": "2.25.0",
+      "anyio": "4.16.0",
+      "asttokens": "3.0.2",
+      "babel": "2.19.0",
+      "backports.zstd": "1.9.0",
+      "brotli": "1.2.1",
+      "cffi": "2.1.1",
+      "click": "8.5.1",
+      "cloudpickle": "3.1.3",
+      "contourpy": "1.4.0",
+      "cycler": "0.12.1",
+      "docstring_parser": "0.18.0",
+      "executing": "2.3.0",
+      "fonttools": "4.69.1",
+      "formulaic": "1.2.2",
+      "great-tables": "1.3.0",
+      "h11": "0.16.0",
+      "httpcore2": "2.18.3",
+      "httpx2": "2.18.3",
+      "idna": "3.22",
+      "inflate64": "1.1.1",
+      "interface_meta": "2.0.1",
+      "ipython": "9.19.1",
+      "ipython_pygments_lexers": "1.2.0",
+      "jedi": "0.20.2",
+      "jiter": "0.21.0",
+      "joblib": "1.6.0",
+      "kiwisolver": "1.5.1",
+      "lxml": "6.2.1",
+      "maketables": "0.2.0",
+      "matplotlib": "3.11.2",
+      "matplotlib-inline": "0.2.2",
+      "multimark": "0.8.0",
+      "multivolumefile": "0.2.3",
+      "narwhals": "2.31.0",
+      "nokap": "0.3.0",
+      "numpy": "2.5.5",
+      "openai": "3.76.1",
+      "opentelemetry-api": "1.46.2",
+      "packaging": "26.4",
+      "pandas": "3.1.2",
+      "parso": "0.8.8",
+      "patsy": "1.0.3",
+      "pexpect": "4.9.0",
+      "pillow": "13.0.0",
+      "pip": "26.3.1",
+      "prompt_toolkit": "3.0.53",
+      "psutil": "7.2.2",
+      "ptyprocess": "0.7.0",
+      "pure_eval": "0.2.4",
+      "py7zr": "1.1.5",
+      "pyarrow": "27.0.0",
+      "pybcj": "1.0.8",
+      "pycparser": "3.12",
+      "pycryptodome": "4.8.1",
+      "pydantic": "2.14.4",
+      "pydantic_core": "2.50.5",
+      "pyfixest": "0.70.1",
+      "Pygments": "2.21.1",
+      "pyparsing": "3.3.4",
+      "pypdf": "7.4.2",
+      "pyppmd": "1.3.3",
+      "pyreadstat": "1.3.9",
+      "python-dateutil": "4.0.0",
+      "python-docx": "1.2.0",
+      "scipy": "1.18.1",
+      "seaborn": "0.13.2",
+      "sniffio": "1.3.1",
+      "stack-data": "0.6.3",
+      "statsmodels": "0.15.0",
+      "tabulate": "0.10.0",
+      "texttable": "1.7.6",
+      "tqdm": "4.70.2",
+      "traitlets": "5.16.1",
+      "truststore": "0.10.5",
+      "typing-inspection": "0.4.5",
+      "typing_extensions": "4.16.0",
+      "tzdata": "2026.6",
+      "unrar-cffi": "0.2.2",
+      "wcwidth": "0.9.6",
+      "websockets": "17.4",
+      "within-py": "0.4.0",
+      "wrapt": "2.5.2"
+    },
+    "pandas": "3.1.2",
+    "numpy": "2.5.5",
+    "pyfixest": "0.70.1",
+    "statsmodels": "0.15.0",
+    "R": "R version 4.6.2 (2026-10-29)",
+    "R_packages": {
+      "base64enc": "0.1-6",
+      "bslib": "0.12.0",
+      "cachem": "1.1.0",
+      "cli": "3.6.6",
+      "digest": "0.6.39",
+      "evaluate": "1.0.5",
+      "fastmap": "1.2.0",
+      "fontawesome": "0.5.3",
+      "fs": "2.1.0",
+      "highr": "0.12",
+      "htmltools": "0.5.9",
+      "jquerylib": "0.1.4",
+      "jsonlite": "2.1.0",
+      "knitr": "1.53",
+      "lifecycle": "1.0.5",
+      "memoise": "2.0.1",
+      "mime": "0.13",
+      "R6": "2.6.1",
+      "rappdirs": "0.3.4",
+      "rlang": "1.3.0",
+      "rmarkdown": "2.33",
+      "sass": "0.5.0",
+      "tinytex": "0.62",
+      "xfun": "0.64",
+      "yaml": "2.3.12",
+      "base": "4.6.2",
+      "boot": "1.3-32",
+      "class": "7.3-24",
+      "cluster": "2.1.8.3",
+      "codetools": "0.2-20",
+      "compiler": "4.6.2",
+      "datasets": "4.6.2",
+      "foreign": "0.8-92",
+      "graphics": "4.6.2",
+      "grDevices": "4.6.2",
+      "grid": "4.6.2",
+      "KernSmooth": "2.23-27",
+      "lattice": "0.23-1",
+      "MASS": "7.3-66",
+      "Matrix": "1.7-6",
+      "methods": "4.6.2",
+      "mgcv": "1.9-4",
+      "nlme": "3.1-171",
+      "nnet": "7.3-21",
+      "parallel": "4.6.2",
+      "rpart": "4.1.27",
+      "spatial": "7.3-19",
+      "splines": "4.6.2",
+      "stats": "4.6.2",
+      "stats4": "4.6.2",
+      "survival": "3.8-12",
+      "tcltk": "4.6.2",
+      "tools": "4.6.2",
+      "utils": "4.6.2"
+    },
+    "R_numerical_libraries": [
+      "/usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3",
+      "/usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so"
+    ]
+  },
+  "settings": {
+    "max_attempts": 2,
+    "robustness": "main",
+    "n_robust": 4,
+    "timeout_s": 120
+  },
+  "resources": {
+    "cpu_seconds": 3.2,
+    "peak_memory_mb": 183,
+    "wall_seconds": 57.8
+  },
+  "ai": {
+    "backend": "ollama (open-source, free)",
+    "model": "qwen2.5-coder:3b",
+    "calls": 2,
+    "usage": {
+      "prompt_characters": 9567,
+      "answer_characters": 1071,
+      "seconds": 56.1
+    },
+    "prompts_and_answers": "llm_log/"
+  },
+  "nondeterminism": [
+    "Model answers can differ between runs. The saved answers replay exactly.",
+    "Results can differ in the last digits on other processors and numerical libraries."
+  ],
+  "outputs": [
+    {
+      "path": "authors_run/main.R.stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "authors_run/main.R.stdout.txt",
+      "bytes": 3642,
+      "sha256": "086288e37140b66be3145760fd117f60b305c68592d8c52577071eb7630f3c18"
+    },
+    {
+      "path": "authors_run/run_log.txt",
+      "bytes": 164,
+      "sha256": "6193644bb7c97c6be14678225d743b91464ea11c9f589f61dec8d67c39e24454"
+    },
+    {
+      "path": "claims_submitted.csv",
+      "bytes": 434,
+      "sha256": "04c388efa7156f2955bd11e5266071a1e85be4118aafc471b223298ccc6dae3e"
+    },
+    {
+      "path": "llm_log/PROMPT__prep__attempt1.txt",
+      "bytes": 3865,
+      "sha256": "9bc65f3fdd49e2a016e44a983b5ef3f329c9f72376d06901fbd3e249580b3f96"
+    },
+    {
+      "path": "llm_log/PROMPT__prep__attempt2.txt",
+      "bytes": 5746,
+      "sha256": "9c9bac3daf6dcdd4be2ae1a93cef20828c45bb1b2934eb3a94411f43ec639569"
+    },
+    {
+      "path": "llm_log/prep__attempt1.txt",
+      "bytes": 640,
+      "sha256": "90d3e8f80e395a17e708f6157460b85f3ce63f7f528d95cfe655b258ee52f290"
+    },
+    {
+      "path": "llm_log/prep__attempt2.txt",
+      "bytes": 431,
+      "sha256": "5e051e22ab766743105b8ef5cd0bb2ab08957fe9da06e93085bb23b4db16b611"
+    },
+    {
+      "path": "package_profile.md",
+      "bytes": 1804,
+      "sha256": "5759519ab7cd6671e1598cb4023b29764c7c10e5605222a40a37dc7353641eac"
+    },
+    {
+      "path": "report.html",
+      "bytes": 3970,
+      "sha256": "9ba05855dee6cb703adbd8d8028b547cc60a271b5544e5b172c22487ad0f5171"
+    },
+    {
+      "path": "results.csv",
+      "bytes": 801,
+      "sha256": "78e67cd38ce482a03523522df1bba93b7fc84b3176a440e90090c352848261c6"
+    },
+    {
+      "path": "scripts/prep__attempt1.py",
+      "bytes": 418,
+      "sha256": "83c85ae86e1243854dd58466ab5c9cf079b37953b29b16381d88d87698e3c36f"
+    },
+    {
+      "path": "scripts/prep__attempt2.py",
+      "bytes": 418,
+      "sha256": "83c85ae86e1243854dd58466ab5c9cf079b37953b29b16381d88d87698e3c36f"
+    }
+  ]
+}
