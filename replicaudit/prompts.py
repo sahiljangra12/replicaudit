@@ -59,8 +59,10 @@ def fit(formula, data, kind="ols", se=None, fe=None, weights=None):
     extra = fe + [x for x in (group, weights) if x]
     names = set(re.findall(r"[A-Za-z_.][\\w.]*", formula)) | set(extra)
     unknown = [x for x in extra if x not in data.columns]
+    known = set(map(str, data.columns)) | set(globals()) | {"C", "I", "Q", "center", "scale", "standardize", "bs", "cr", "i"}
+    unknown += [x for x in re.findall(r"[A-Za-z_.][\\w.]*", formula) if x not in known and x.split(".")[0] not in ("np", "pd")]
     if unknown:
-        raise KeyError(f"no column named {', '.join(unknown)}")
+        raise KeyError(f"df has no column named {', '.join(dict.fromkeys(unknown))}. Create it first, or use the right name.")
     d = data.dropna(subset=[c for c in data.columns if c in names]).reset_index(drop=True)
     if kind not in ("ols", "logit", "probit", "poisson"):
         raise ValueError(f"fit() cannot do {kind}")

@@ -70,7 +70,8 @@ def parse_variants(answer: str) -> list[dict]:
     """Variants as separate code blocks with comment lines on top, or as one JSON list."""
     from .sandbox import CODE_RE
     out = []
-    for code in CODE_RE.findall(answer):
+    blocks = [b for code in CODE_RE.findall(answer) for b in re.split(r"(?mi)^(?=#\s*name:)", code)]  # also several in one block
+    for code in blocks:
         head = {k.lower(): v.strip() for k, v in re.findall(r"(?mi)^#\s*(name|why|assumption|changes_estimand):\s*(.+)$", code)}
         if "report(" in code or "RESULT_JSON" in code:
             out.append({"name": "unnamed variant", **head, "code": code.strip() + "\n",
@@ -108,6 +109,7 @@ class Audit:
                       "methodology_version": METHODOLOGY_VERSION, "started_utc": provenance.now()}
 
     # ---------------------------------------------------------------- helpers
+    created = ()     # (name, line of code) of variables that the authors create and the prepared data lack
     deadline = None  # time.time() after which the AI stage starts nothing new (AI_STAGE_BUDGET seconds)
 
     def out_of_time(self):
@@ -144,7 +146,7 @@ class Audit:
             if not r.ok:
                 att["error"] = r.error[-3000:]
                 attempts.append(att)
-                feedback = prompts.FEEDBACK.format(attempt=i, problem=short_error(r.error), script=code)
+                feedback = prompts.FEEDBACK.format(attempt=i, problem=short_error(r.error) + self.hint(r.error), script=code)
                 continue
             att["result"] = r.result
             problem = check(r.result) if check else None
@@ -155,6 +157,12 @@ class Audit:
                 continue
             return r, attempts, code
         return None, attempts, None
+
+    def hint(self, error: str) -> str:
+        """The authors' line that creates a variable the script could not find."""
+        last = short_error(error)
+        lines = [f"- {n}   made by:  {line}" for n, line in self.created if re.search(rf"(?<![\w.]){re.escape(n)}(?![\w.])", last)]
+        return "\nThe authors' code creates it. Do the same in Python before using it:\n" + "\n".join(lines) if lines else ""
 
     def _run_script(self, script):
         pkg = self.tmp / "package"
@@ -444,7 +452,7 @@ class Audit:
         if ok:
             self.frame_md = describe_frame(target)
             (self.out / "analysis_dataset.md").write_text(self.frame_md, encoding="utf-8")
-            new = created_variables(self.code_text, re.findall(r"^- (.+?) \(", self.frame_md, re.M))[:25]
+            new = self.created = created_variables(self.code_text, re.findall(r"^- (.+?) \(", self.frame_md, re.M))[:25]
             self.missing = "" if not new else ("\nNOT IN df YET. The authors' code creates these; create the ones the claim needs, first:\n" +
                                                "\n".join(f"- {n}   made by:  {line}" for n, line in new) + "\n")
         _log(f"prep {'ok' if ok else 'FAILED'} after {len(attempts)} attempt(s)")
@@ -490,7 +498,7 @@ class Audit:
         except MissingFixture:
             return
         except Exception as e:
-            c["robustness"] = {"error": f"could not parse variants: {e}"}
+            c["robustness"] = {"error": f"the model's variants could not be read ({type(e).__name__})"}
             return
         if not variants:
             c["robustness"] = {"error": "the model proposed no usable variant"}

@@ -135,3 +135,16 @@ def test_fit_equals_the_direct_calls(name):
     assert get(m) == pytest.approx(get(t), rel=1e-9)
     with pytest.raises(KeyError):
         ns["fit"]("wage ~ age", files[0], se="cluster:nope")
+
+
+def test_retry_names_the_line_that_creates_a_missing_variable():
+    good = 'df["lwage"] = np.log(df["wage"])\nm = fit("lwage ~ school + union + age", df, se="robust")\nreport(m, "school")'
+    b = Scripted(good, 'm = fit("lwage ~ school + union + age", df, se="robust")\nreport(m, "school")')
+    r = ai_stage.run(case("stata robust"), b, 2, 300, False)
+    retry = next(u for k, u in b.seen if k == "rebuild/right/attempt2")
+    assert r["agrees"] and "df has no column named lwage" in retry and retry.count("made by:  gen lwage = ln(wage)") == 2
+
+
+def test_variants_in_one_block():
+    a = "```python\n# name: a\nm = 1\nreport(m, 'x')\n# name: b\n# changes_estimand: true\nm = 2\nreport(m, 'x')\n```"
+    assert [(v["name"], v["changes_estimand"]) for v in parse_variants(a)] == [("a", False), ("b", True)]

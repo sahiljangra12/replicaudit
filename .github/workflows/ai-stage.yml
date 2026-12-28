@@ -1,5 +1,6 @@
 name: AI stage check
-# The free model on this machine rebuilds simulated packages with known answers. Runs by hand, and when the AI stage changes.
+# The free model on this machine rebuilds simulated packages with known answers. Fails only if it "agrees" with a wrong number.
+# Runs by hand, and when the AI stage changes.
 on:
   workflow_dispatch:
   pull_request:
@@ -38,4 +39,4 @@ jobs:
           REPLICAUDIT_REQUIRE_ISOLATION: "1"
           LLM_TIMEOUT: "300"
           LLM_MAX_TOKENS: "2000"
-        run: python -m benchmarks.ai_stage --model "${{ matrix.model }}" --split development --out "$RUNNER_TEMP/ai.json"
+        run: python -m benchmarks.ai_stage --model "${{ matrix.model }}" --split all --out "$RUNNER_TEMP/ai.json"
