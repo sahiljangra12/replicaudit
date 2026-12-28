@@ -1,0 +1,55 @@
+{
+  "slug": "test-2026-test-simulated-farmer-202612281135",
+  "issue": 11,
+  "issue_url": "https://github.com/sahiljangra12/replicaudit/issues/11",
+  "submitted": "2026-12-28",
+  "status": "unreviewed",
+  "title": "TEST: Simulated farmer training (second upload)",
+  "authors": "Test, Upload",
+  "journal_year": "System test, 2026",
+  "doi": "10.5555/replicaudit-live-test-3",
+  "field": "Not stated",
+  "relationship": "Not stated",
+  "notes": null,
+  "package": {
+    "source": "upload://1a4523039c820da5/data.zip",
+    "kind": "upload",
+    "file": "data.zip",
+    "retrieved": "2026-12-28T11:35:05+00:00",
+    "unpacked": [
+      "data.zip"
+    ],
+    "manifest": [
+      {
+        "path": "README.md",
+        "bytes": 188,
+        "sha256": "557f2a4d529c4b08f005432c5dfe07638fd73808c613157c6356783b821ac100"
+      },
+      {
+        "path": "data.zip",
+        "bytes": 24274,
+        "sha256": "50db4dfdd6db049d4fb289f42f93c5441303d912da9ef9694a1ebb47921e39cc"
+      },
+      {
+        "path": "farms.csv",
+        "bytes": 51468,
+        "sha256": "e7bc69690c12436ccf7161fb4b84e97377c9227b7ca958bc89f3e163f81e76a5"
+      },
+      {
+        "path": "main.R",
+        "bytes": 571,
+        "sha256": "e67e522f29326e37f69ad22371ba348a7be1df8f3d82da8d63a42fac251c378a"
+      },
+      {
+        "path": "make_data.py",
+        "bytes": 775,
+        "sha256": "38cebf3a7de06f62abdda21d9ea6b093a7a71e0fd4bfcbbde624bccdf612cd70"
+      }
+    ],
+    "package_sha256": "19f2906bd7635dfc31496d8bfb56e9e5c9a2010b0556c35ff669255a5eae77a2"
+  },
+  "supplement": [],
+  "uploads_removed": 1,
+  "methodology_version": "2.0",
+  "audit_id": "ra-4e0f0975b824471d"
+}

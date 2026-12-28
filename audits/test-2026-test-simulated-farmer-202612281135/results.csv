@@ -1,0 +1,3 @@
+id,description,table,column,outcome,variable,paper_b,paper_se,paper_n,computed_b,computed_se,computed_n,verdict,numeric,specification,evidence,execution,file,line,candidates,attempts
+B1,Training on log income,,,log(income),trained,0.082,0.031,1176,0.08216,0.031042,1176,reproduced,agrees,verified,complete,A,main.R.stdout.txt,35,1,0
+B2,Training by women (no names given),,,,,-0.091,0.073,1200,-0.09123,0.07296,1200,numeric_only,agrees,unverified,partial,A,main.R.stdout.txt,79,1,0
