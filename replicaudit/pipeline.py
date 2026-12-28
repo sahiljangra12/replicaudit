@@ -161,7 +161,7 @@ class Audit:
     def hint(self, error: str) -> str:
         """The authors' line that creates a variable the script could not find."""
         last = short_error(error)
-        lines = [f"- {n}   made by:  {line}" for n, line in self.created if re.search(rf"(?<![\w.]){re.escape(n)}(?![\w.])", last)]
+        lines = [f"- {n}   made by:  {line}" for n, line in self.created if re.search(rf"(?<![\w.]){re.escape(n)}(?!\w)", last)]
         return "\nThe authors' code creates it. Do the same in Python before using it:\n" + "\n".join(lines) if lines else ""
 
     def _run_script(self, script):
