@@ -117,6 +117,6 @@ The AI translation rows replay saved scripts. They test how a right, a wrong and
 | Coefficient, standard error and N all right | 4 | 1 |
 | Agreed with the wrong number | 0 | 0 |
 
-Before this release none ran on the live site. Prompts were adjusted on the development packages only. The held-out failures: two left out a control (one of them also kept rows it should have dropped), one ignored the rule on years, and one could not create a variable. Ten packages are too few for a rate, and real packages are longer and harder than these.
+Before this release none ran on the live site. Prompts were adjusted on the development packages only. The held-out failures: two left out a control (one of them therefore also kept rows with missing values), one ignored the rule on years, and one never ran because of a wrong import. Ten packages are too few for a rate, and real packages are longer and harder than these.
 
 The 7-billion version was tried on the same machine and stopped after more than 20 minutes without finishing five packages, too slow for the 5 minutes an audit has.
