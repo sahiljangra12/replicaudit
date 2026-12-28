@@ -9,3 +9,4 @@ openai
 unrar-cffi
 py7zr
 matplotlib
+pyreadstat

@@ -205,6 +205,11 @@ def fetch_materials(body: str, root: Path, materials: Path, issue: int | None = 
         state["claims"] = str(claims) if claims else None
         problems, notes = check_material([m["path"] for m in record["package"].get("manifest", [])],
                                          bool(state["pdfs"]) or bool(texts), bool(claims))
+        broken = [x.split(" (could not unpack")[0] for x in record["package"].get("unpacked", []) if "(could not unpack" in x]
+        if broken and problems:
+            problems = [f"{', '.join(broken)} could not be opened, so its contents could not be read. The file may be damaged or incomplete. Please send it again."]
+        elif broken:
+            notes.append(f"{', '.join(broken)} could not be opened and was left out.")
         if notes:
             record["notes_material"] = notes
         if problems:
