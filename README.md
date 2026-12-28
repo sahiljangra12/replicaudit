@@ -34,7 +34,7 @@ No tokens or secrets are needed. Uploads and requests are kept in Netlify Blobs,
 1. **Netlify** (project `replicaudit-intake`): Project configuration → Build & deploy → **Link repository** → GitHub → `sahiljangra12/replicaudit` (branch `main`). Every push then deploys the intake API.
 2. **GitHub** → this repository → Settings → Pages → Source → **GitHub Actions**.
 
-How a request flows: website → intake API (stores files and the request) → the **Collect requests** workflow (every 5 minutes) opens the request as an issue and starts **Run audit** → the *fetch* job downloads the files and deletes them from the store → the *audit* job runs the code with no credentials → the *publish* job saves the results and rebuilds the website.
+How a request flows: website → intake API (stores files and the request) → the **Collect requests** workflow (on GitHub's schedule, often hours apart; at once if `GITHUB_DISPATCH_TOKEN` is set in Netlify) opens the request as an issue and starts **Run audit** → the *fetch* job downloads the files and deletes them from the store → the *audit* job runs the code with no credentials → the *publish* job saves the results and rebuilds the website.
 
 Optional: secret `ANTHROPIC_API_KEY` to use Claude instead of the free model; variable `OLLAMA_MODEL` to choose a different free model.
 

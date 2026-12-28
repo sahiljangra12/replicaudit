@@ -364,9 +364,9 @@ def evidence_panel(a, r):
     if s.get("identity"):
         h.append('<h4>Is it the same model?</h4><ul class="idents">' + "".join(f"<li><b>{IDENT.get(k, k)}</b> {IDENT_TXT[v]}</li>" for k, v in s["identity"].items() if v != "unknown" or k in ("variable", "outcome") or c.get(k)) + "</ul>")
     if s.get("snippet"):
-        h.append(f"<h4>Line in the output</h4><pre>{E(s['snippet'])}</pre>")
+        h.append(f"<h4>Line in the output</h4><pre tabindex="0">{E(s['snippet'])}</pre>")
     for hit in (r["finding"].get("loose_hits") or [])[:5]:
-        h.append(f"<h4>{E(hit['file'])}, line {hit['line']}</h4><pre>{E(hit['snippet'])}</pre>")
+        h.append(f"<h4>{E(hit['file'])}, line {hit['line']}</h4><pre tabindex="0">{E(hit['snippet'])}</pre>")
     if not s and r["candidates"]:
         h.append(f"<h4>Candidates ({r['finding'].get('candidates_total', len(r['candidates']))})</h4><ol class='cand-list'>" + "".join(
             f"<li><b>{E(k['term'])} = {E(k['b'])}</b> (se {E(str(k['se']))}), outcome {E(k['outcome'] or 'not stated')}, {E(k['estimator'] or 'method not stated')}, N {count(k['n'])}"
@@ -550,7 +550,7 @@ def audit_page(a):
 {f'<ul class="dl">{"".join(f"""<li><a href="{f}" download>{t}</a></li>""" for f, t in dl)}</ul>' if dl else ""}</div>
 <h2 class="h3" style="margin:40px 0 14px">Limitations</h2><ul class="facts">{"".join(f"<li>{E(x)}</li>" for x in LIMITS)}</ul>
 {f'<h2 class="h3" style="margin:40px 0 14px">History</h2><ul class="facts">{hist}</ul>' if hist else ""}
-{'' if demo or not rs else f'<h2 class="h3" style="margin:40px 0 14px">Cite this audit</h2><div class="card" style="padding:20px"><button class="btn small secondary copy" data-copy="bib" type="button">Copy</button><pre id="bib">{E(bibtex(a))}</pre></div>'}
+{'' if demo or not rs else f'<h2 class="h3" style="margin:40px 0 14px">Cite this audit</h2><div class="card" style="padding:20px"><button class="btn small secondary copy" data-copy="bib" type="button">Copy</button><pre id="bib" tabindex="0" aria-label="BibTeX entry">{E(bibtex(a))}</pre></div>'}
 </div></div></div></section>""")
     return page(sub.get("title") or a["slug"], "\n".join(out), depth, desc=f"Replication audit of {sub.get('title')}")
 
@@ -699,7 +699,7 @@ def submit_page():
 <div id="send-box" hidden style="margin-top:18px"><div style="height:6px;background:var(--gray-soft);border-radius:99px;overflow:hidden"><div id="send-bar" style="height:100%;width:0;background:var(--blue);transition:width .3s"></div></div>
 <div class="small" id="send-label" role="status" style="margin-top:8px"></div></div>
 <p class="small" id="send-error" role="alert" style="color:var(--red)"></p>
-<p class="tiny" style="margin-top:14px">No account needed. Your request and the results are public. Uploaded files are not published. <b>Please do not send confidential or unpublished work.</b> <a href="policy.html#data">How files are handled</a>. You'll get a page to follow the audit, which takes about 10 to 20 minutes.</p>
+<p class="tiny" style="margin-top:14px">No account needed. Your request and the results are public. Uploaded files are not published. <b>Please do not send confidential or unpublished work.</b> <a href="policy.html#data">How files are handled</a>. You'll get a page to follow the audit. It takes about 5 to 20 minutes once it starts, and can wait a few hours before that.</p>
 </div></div></section>
 
 <section class="sec"><div class="wrap wide">

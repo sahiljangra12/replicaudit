@@ -168,15 +168,15 @@
     h.push('<div class="grid g4 tiles" style="margin:20px 0">' + [["good", "green", "reproduced"], ["bad", "red", "differ from the paper"], ["mixed", "", "need a person's decision"], ["none", "", "could not be checked"]].map(function (k) {
       return '<div class="card stat"><div class="num ' + (T[k[0]] ? k[1] : "") + '">' + T[k[0]] + '</div><div class="lbl">' + k[2] + "</div></div>"; }).join("") + "</div>");
     h.push('<p class="small">' + cl.length + " estimates. The authors' " + esc(ac.language || "") + " code " + esc({ ran: "ran without errors", "ran with errors": "stopped with an error in at least one script", "needs translation": "is Stata, which this server cannot run", "no code": "was not found" }[ac.status] || ac.status || "was not run") +
-      ". " + (au.backend && au.backend !== "none" ? "An AI model was used for reconstruction" + (au.model ? " (" + esc(au.model) + ")" : "") + "." : "No AI was used.") + "</p>");
+      ". " + (au.ai_scripts_ran ? "An AI model also rebuilt part of the analysis" + (au.model ? " (" + esc(au.model) + ")" : "") + "." : "No finding here rests on AI.") + "</p>");
     if (ac.reason) h.push('<div class="note amber">' + esc(ac.reason) + "</div>");
     if (au.problem) h.push('<div class="note amber">' + esc(au.problem) + "</div>");
-    h.push('<div class="table" tabindex="0" role="region" aria-label="Estimates"><table><thead><tr><th scope="col">ID</th><th scope="col">Estimate</th><th scope="col" class="n">Paper</th><th scope="col" class="n">Computed</th><th scope="col">Finding</th></tr></thead><tbody>');
+    h.push('<div class="table" tabindex="0" role="region" aria-label="Estimates"><table class="est est5"><thead><tr><th scope="col">ID</th><th scope="col">Estimate</th><th scope="col" class="n">Paper</th><th scope="col" class="n">Computed</th><th scope="col">Finding</th></tr></thead><tbody>');
     cl.forEach(function (c) {
       var rb = c.rebuilt || {}, cm = c.compare || {}, v = VERD[cm.verdict] || VERD.pending, x = cm.explanation || {};
       h.push("<tr><td class='mono'>" + esc(c.id) + "</td><td class='desc'>" + esc(c.description) + (c.main ? ' <span class="pill t-info" style="padding:2px 8px;font-size:11px">Headline</span>' : "") +
-        "</td><td class='n'>" + esc(c.b) + (c.se ? "<div class='sub'>(" + esc(c.se) + ")</div>" : "") + "</td><td class='n'>" + (rb.b != null ? fmt(rb.b) + "<div class='sub'>(" + fmt(rb.se) + ")</div>" : "—") +
-        "</td><td><span class='pill t-" + v[1] + "'><i aria-hidden='true'>" + MARK[v[1]] + "</i>" + esc(v[0]) + "</span><div class='sub'>" + esc(METHOD[cm.method] || "") + (x.differs ? "<br>" + esc(x.differs) : "") + "</div></td></tr>");
+        "</td><td class='n' data-l='Paper'>" + esc(c.b) + (c.se ? "<div class='sub'>(" + esc(c.se) + ")</div>" : "") + "</td><td class='n' data-l='Computed'>" + (rb.b != null ? fmt(rb.b) + "<div class='sub'>(" + fmt(rb.se) + ")</div>" : "—") +
+        "</td><td><span class='pill t-" + v[1] + "'><i aria-hidden='true'>" + MARK[v[1]] + "</i>" + esc(v[0]) + "</span><div class='sub'>" + esc(METHOD[cm.method] || "") + (x.differs && v[1] !== "good" ? "<br>" + esc(x.differs) : "") + "</div></td></tr>");
     });
     h.push("</tbody></table></div>");
     h.push('<div class="btns"><a class="btn" href="audits/' + esc(slug) + '/index.html">Open the full audit with its evidence</a></div>' +
@@ -185,7 +185,7 @@
   }
 
   // A request sent from the website first waits in the intake queue (code like 3fa9c01b5e2d4a77);
-  // GitHub picks it up within a few minutes and gives it a request number.
+  // GitHub picks it up (its schedule can lag by hours) and gives it a request number.
   function loadQueued(q) {
     clearTimeout(timer);
     $("ask").hidden = true; $("track").hidden = false;
@@ -200,8 +200,8 @@
         $("t-title").textContent = (j.title || "").replace(/^\[Audit\]\s*/, "");
         $("t-meta").textContent = "Request code " + q + " · received " + new Date(j.created).toLocaleString();
         step("s1", "done", "We have your request and materials.");
-        step("s2", "now", "Waiting to be picked up. New requests are collected every few minutes.");
-        moveTo(4, "Received. Waiting to be picked up…", "New requests are collected every 5 minutes.");
+        step("s2", "now", "Waiting to be picked up.");
+        moveTo(4, "Received. Waiting to be picked up…", "GitHub usually picks requests up within a few hours, sometimes sooner. You can close this page and come back.");
         step("s3", "todo");
         timer = setTimeout(function () { loadQueued(q); }, 60000);
       })

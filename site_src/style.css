@@ -368,3 +368,4 @@ html body nav.nav a.brand::before{content:"";display:block;position:static;flex:
 .t-good,.detect.ok{color:var(--t-good)}.t-mixed,.sg .warn{color:var(--t-mixed)}.t-bad,.detect.bad{color:var(--t-bad)}.t-none{color:var(--t-none)}.t-info{color:var(--t-info)}
 .eyebrow{color:var(--link)}.eyebrow.muted{color:var(--ink-2)}
 .kv dd a,.note a,.ekv a{text-decoration:underline;text-underline-offset:2px}
+@media (max-width:760px){.est5 tr>td:nth-child(5){grid-column:1/-1}}

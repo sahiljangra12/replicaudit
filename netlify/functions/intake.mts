@@ -1,5 +1,5 @@
 // ReplicAudit intake API. The website (GitHub Pages) calls this so visitors never need GitHub.
-// No tokens or secrets are needed anywhere:
+// No tokens or secrets are needed (one optional token makes audits start at once, see wake()):
 //   * files and requests are kept in Netlify Blobs (built in, free);
 //   * the GitHub workflows prove who they are with GitHub's own OIDC identity token, which this
 //     function checks against GitHub's public keys. Only workflows on the main branch of
@@ -64,6 +64,21 @@ async function isWorkflow(req: Request): Promise<boolean> {
   }
 }
 
+// Optional: start the collection job at once instead of waiting for GitHub's schedule, which can lag by hours.
+// GITHUB_DISPATCH_TOKEN is a fine-grained token for this one repository with only "Actions: read and write".
+// Without it, or if the call fails, the request simply waits in the queue.
+async function wake(): Promise<boolean> {
+  const t = process.env.GITHUB_DISPATCH_TOKEN
+  if (!t) return false
+  try {
+    const r = await fetch(`https://api.github.com/repos/${PUBLIC_REPO}/actions/workflows/collect.yml/dispatches`, {
+      method: "POST", body: JSON.stringify({ ref: "main" }), signal: AbortSignal.timeout(5000),
+      headers: { Authorization: `Bearer ${t}`, Accept: "application/vnd.github+json", "User-Agent": "replicaudit-intake" },
+    })
+    return r.status === 204
+  } catch { return false }
+}
+
 // ---------- public ----------
 async function upload(req: Request, url: URL) {
   const rid = url.searchParams.get("rid") || ""
@@ -116,6 +131,7 @@ async function submit(req: Request) {
     `<!-- submitted through the ReplicAudit website; request ${id} -->\n`
   await queue().setJSON(id, { id, status: "queued", created: new Date().toISOString(),
                                title: `[Audit] ${title}`.slice(0, 250), body })
+  await wake()
   return reply(req, 200, { ok: true, id })
 }
 
