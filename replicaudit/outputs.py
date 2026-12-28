@@ -322,7 +322,7 @@ def _facts(s: str, m: Model, rows):
         m.df = _int(re.search(r"Df Residuals:\s+([\d.,]+)", s).group(1))
     x = re.match(r"^(?:Fixed-effects|Included effects):\s*(.+)$", s)
     if x:
-        m.fixed_effects = re.sub(r":\s*[\d,]+", "", x.group(1)).strip()
+        m.fixed_effects = re.sub(r":\s*\d(?:[\d,]*\d)?", "", x.group(1)).strip()
     x = re.match(r"^Weights:\s*(.+)$", s)
     if x:
         m.weights = x.group(1)
