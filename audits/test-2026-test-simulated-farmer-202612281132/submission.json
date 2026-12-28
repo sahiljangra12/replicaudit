@@ -1,0 +1,34 @@
+{
+  "slug": "test-2026-test-simulated-farmer-202612281132",
+  "issue": 10,
+  "issue_url": "https://github.com/sahiljangra12/replicaudit/issues/10",
+  "submitted": "2026-12-28",
+  "status": "not enough material",
+  "title": "TEST: Simulated farmer training (upload)",
+  "authors": "Test, Upload",
+  "journal_year": "System test, 2026",
+  "doi": "10.5555/replicaudit-live-test-2",
+  "field": "Not stated",
+  "relationship": "Not stated",
+  "notes": null,
+  "package": {
+    "source": "upload://b86fef4b426290d2/data.zip",
+    "kind": "upload",
+    "file": "data.zip",
+    "retrieved": "2026-12-28T11:32:24+00:00",
+    "unpacked": [
+      "data.zip (could not unpack: BadZipFile: Bad magic number for central directory)"
+    ],
+    "manifest": [
+      {
+        "path": "data.zip",
+        "bytes": 44776,
+        "sha256": "109d0a06c41eb78f67ceb205eac2218e6180346ec79d72715aa288306eb885db"
+      }
+    ],
+    "package_sha256": "9dca6a946890e471e65e5b263bdc6a09e99b12ce3f5097bf041a9bc9b81c3e33"
+  },
+  "supplement": [],
+  "error": "No data or analysis code was found in the replication package (it contained only data.zip). Please send the package with the data files (.csv, .dta, .rds, .xlsx, ...) and the scripts.",
+  "uploads_removed": 1
+}
