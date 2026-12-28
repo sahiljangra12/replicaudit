@@ -7,11 +7,14 @@ any run can later be replayed exactly with ReplayBackend.
 from __future__ import annotations
 
 import os
+import time
+import urllib.parse
 from pathlib import Path
 
 
 class Backend:
     name = "base"
+    external = False   # True when prompts leave this machine
 
     def complete(self, key: str, system: str, user: str) -> str:  # pragma: no cover
         raise NotImplementedError
@@ -21,6 +24,7 @@ class AnthropicBackend(Backend):
     """Claude through the Anthropic API (needs ANTHROPIC_API_KEY)."""
 
     name = "anthropic"
+    external = True
 
     def __init__(self, model: str | None = None, max_tokens: int = 8000):
         import anthropic  # imported lazily so other backends work without it
@@ -55,6 +59,8 @@ class OpenAICompatBackend(Backend):
             timeout=float(os.environ.get("LLM_TIMEOUT", 600)), max_retries=0,
         )
         self.model = model
+        host = urllib.parse.urlparse(str(self.client.base_url)).hostname or ""
+        self.external = host not in ("localhost", "127.0.0.1", "::1")
 
     def complete(self, key, system, user):
         r = self.client.chat.completions.create(
@@ -97,14 +103,20 @@ class LoggingBackend(Backend):
         self.name = inner.name
         self.log_dir = Path(log_dir)
         self.log_dir.mkdir(parents=True, exist_ok=True)
+        self.external = inner.external
         self.calls = 0
+        self.usage = {"prompt_characters": 0, "answer_characters": 0, "seconds": 0.0}
 
     def complete(self, key, system, user):
         self.calls += 1
         (self.log_dir / ("PROMPT__" + key_to_filename(key))).write_text(
             "### SYSTEM\n" + system + "\n\n### USER\n" + user, encoding="utf-8"
         )
+        t0 = time.time()
         out = self.inner.complete(key, system, user)
+        self.usage["prompt_characters"] += len(system) + len(user)
+        self.usage["answer_characters"] += len(out)
+        self.usage["seconds"] = round(self.usage["seconds"] + time.time() - t0, 1)
         (self.log_dir / key_to_filename(key)).write_text(out, encoding="utf-8")
         return out
 

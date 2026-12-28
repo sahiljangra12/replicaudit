@@ -22,7 +22,8 @@ import { createRemoteJWKSet, jwtVerify } from "jose"
 
 const PUBLIC_REPO = "sahiljangra12/replicaudit"
 const AUDIENCE = "replicaudit-intake"
-const ALLOWED_ORIGINS = ["https://sahiljangra12.github.io", "http://localhost:8766"]
+// The site moved to its own domain; GitHub Pages redirects the old address to it.
+const ALLOWED_ORIGINS = ["https://sahillab.com", "https://www.sahillab.com", "https://sahiljangra12.github.io", "http://localhost:8766"]
 const MAX_PART = 3_600_000
 const MAX_PARTS = 34 // 34 × 3 MB ≈ 100 MB per file
 const OK_EXT = /\.(zip|gz|tgz|pdf|xlsx|xls|csv|docx|txt|json)$/i
@@ -73,6 +74,8 @@ async function upload(req: Request, url: URL) {
   if (!(part >= 1 && part <= parts && parts <= MAX_PARTS)) return reply(req, 400, { error: "file too large (max 100 MB); please use a Zenodo link" })
   const buf = await req.arrayBuffer()
   if (!buf.byteLength || buf.byteLength > MAX_PART) return reply(req, 400, { error: "bad part size" })
+  // once a request is sent its code is public, so its files can no longer be added to or replaced
+  if (await queue().get(rid)) return reply(req, 409, { error: "this request was already sent" })
   await uploads().set(`${rid}/${name}.part${String(part).padStart(3, "0")}`, buf)
   return reply(req, 200, { ok: true, ref: `upload://${rid}/${encodeURIComponent(name)}` })
 }
@@ -91,6 +94,7 @@ async function submit(req: Request) {
   if (missing.length) return reply(req, 400, { error: "missing: " + missing.join(", ") })
   if (!/^10\.\d{4,9}\/\S+$/.test(doi)) return reply(req, 400, { error: "the DOI does not look valid" })
   let id = clean(f.rid, 16)
+  if (RID.test(id) && await queue().get(id)) return reply(req, 409, { error: "this request was already sent" })
   if (!RID.test(id)) id = [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, "0")).join("")
   const claims = clean(f.claims, 20000)
   const body =
@@ -105,7 +109,8 @@ async function submit(req: Request) {
     section("Field", clean(f.field, 100) || "Not stated") +
     section("Your relationship to the paper", clean(f.relationship, 100) || "Not stated") +
     section("Notes for the auditors", clean(f.notes, 4000)) +
-    "### Confirmation\n\n- [X] The replication materials are publicly available and I am allowed to point to them.\n" +
+    section("External AI processing", f.external_ai === "yes" ? "yes" : "no") +
+    "### Confirmation\n\n- [X] I am allowed to share these materials for this audit.\n" +
     "- [X] I understand the results are shown openly on the website.\n\n" +
     `<!-- submitted through the ReplicAudit website; request ${id} -->\n`
   await queue().setJSON(id, { id, status: "queued", created: new Date().toISOString(),

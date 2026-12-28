@@ -6,11 +6,14 @@ GitHub issue attachments, and any direct link to a .zip/.pdf/data file. Sources 
 """
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
+import ipaddress
 import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import tarfile
 import urllib.parse
@@ -19,16 +22,41 @@ import zipfile
 from pathlib import Path
 
 UA = {"User-Agent": "ReplicAudit/0.2 (+https://github.com/sahiljangra12/replicaudit)"}
-MAX_BYTES = 2 * 1024**3  # 2 GB per package
+MAX_BYTES = 2 * 1024**3     # 2 GB per download
+MAX_UNPACKED = 6 * 1024**3  # total size of everything an archive may unpack to
+MAX_FILES = 50_000
 
 
 class FetchError(RuntimeError):
     pass
 
 
-def _get(url: str, timeout: int = 120):
-    req = urllib.request.Request(url, headers=UA)
-    return urllib.request.urlopen(req, timeout=timeout)
+def _now() -> str:
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+
+def check_url(url: str):
+    """Submitted links may only point at public web servers, not at this machine or its network."""
+    u = urllib.parse.urlparse(url)
+    if u.scheme not in ("http", "https") or not u.hostname:
+        raise FetchError(f"Only http and https links can be used: {url[:120]}")
+    try:
+        found = {i[4][0] for i in socket.getaddrinfo(u.hostname, None)}
+    except OSError:
+        return  # no DNS here (for example behind a proxy): the request itself will fail or be filtered
+    if any(not ipaddress.ip_address(a.split("%")[0]).is_global for a in found):
+        raise FetchError(f"The link points to a private address: {u.hostname}")
+
+
+class _SafeRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        check_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _get(url: str, timeout: int = 120, method: str = "GET"):
+    check_url(url)
+    return urllib.request.build_opener(_SafeRedirects).open(urllib.request.Request(url, headers=UA, method=method), timeout=timeout)
 
 
 def _json(url: str):
@@ -99,7 +127,7 @@ def fetch_upload(ref: str, dest_dir: Path) -> Path:
     m = UPLOAD_RE.search(ref)
     if not m:
         raise FetchError(f"bad upload reference: {ref}")
-    rid, name = m.group(1), urllib.parse.unquote(m.group(2))
+    rid, name = m.group(1), Path(urllib.parse.unquote(m.group(2))).name
     try:
         keys = _intake_call("/api/files?rid=" + urllib.parse.quote(rid))
     except FetchError:
@@ -124,21 +152,47 @@ def resolve_doi(s: str) -> str:
     if not m or ("doi" not in s.lower() and not s.startswith("10.")):
         return s
     doi = m.group(1).rstrip(".")
-    req = urllib.request.Request("https://doi.org/" + doi, headers=UA, method="HEAD")
     try:
-        with urllib.request.urlopen(req, timeout=60) as r:
+        with _get("https://doi.org/" + doi, 60, "HEAD") as r:
             return r.geturl()
     except Exception:
         return "https://doi.org/" + doi
 
 
+def _inside(target: Path, folder: Path) -> bool:
+    return target.resolve().is_relative_to(folder.resolve())
+
+
+def _check_archive(names_sizes, out: Path):
+    n = total = 0
+    for name, size in names_sizes:
+        n, total = n + 1, total + (size or 0)
+        if not _inside(out / name, out):
+            raise FetchError(f"unsafe path in archive: {name}")
+    if n > MAX_FILES or total > MAX_UNPACKED:
+        raise FetchError(f"The archive unpacks to {n:,} files and {total / 1024**3:.1f} GB, which is over the limit.")
+
+
 def _safe_extract(zip_path: Path, out: Path):
     with zipfile.ZipFile(zip_path) as z:
-        for info in z.infolist():
-            target = (out / info.filename).resolve()
-            if not str(target).startswith(str(out.resolve())):
-                raise FetchError(f"unsafe path in zip: {info.filename}")
+        _check_archive(((i.filename, i.file_size) for i in z.infolist()), out)
         z.extractall(out)
+
+
+def drop_links(folder: Path) -> list[str]:
+    """Remove symbolic links and special files: a link could point at files outside the package."""
+    gone = []
+    for p in list(Path(folder).rglob("*")):
+        if p.is_symlink() or not (p.is_file() or p.is_dir()):
+            gone.append(p.relative_to(folder).as_posix())
+            p.unlink()
+    return gone
+
+
+def _member(out: Path, name) -> Path:
+    if not _inside(out / name, out):
+        raise FetchError(f"unsafe file name: {name}")
+    return out / name
 
 
 def _flatten_single_root(out: Path):
@@ -157,7 +211,7 @@ def fetch_package(source: str, out: Path) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     if source.startswith("upload://"):
         f = fetch_upload(source, out)
-        info = {"source": source, "kind": "upload", "file": f.name}
+        info = {"source": source, "kind": "upload", "file": f.name, "retrieved": _now()}
         info["unpacked"] = unpack_archives(out)
         info["manifest"] = manifest(out)
         info["package_sha256"] = hashlib.sha256(
@@ -165,7 +219,7 @@ def fetch_package(source: str, out: Path) -> dict:
         return info
     url = resolve_doi(source)
     host = urllib.parse.urlparse(url).netloc.lower()
-    info = {"source": source, "resolved_url": url}
+    info = {"source": source, "resolved_url": url, "retrieved": _now()}
 
     if "zenodo.org" in host:
         rid = re.search(r"/records?/(\d+)", url).group(1)
@@ -173,7 +227,7 @@ def fetch_package(source: str, out: Path) -> dict:
         info.update(kind="zenodo", title=rec.get("metadata", {}).get("title"), version=rec.get("metadata", {}).get("version"))
         for f in rec.get("files", []):
             name = f.get("key") or f.get("filename")
-            _download(f["links"]["self"], out / name)
+            _download(f["links"]["self"], _member(out, name))
     elif "/dataset.xhtml" in url or "dataverse" in host:
         q = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
         pid = q.get("persistentId", [None])[0]
@@ -187,7 +241,7 @@ def fetch_package(source: str, out: Path) -> dict:
         for f in v["files"]:
             df = f["dataFile"]
             rel = Path(f.get("directoryLabel") or "") / (df.get("originalFileName") or df["filename"])
-            _download(f"{base}/api/access/datafile/{df['id']}?format=original", out / rel)
+            _download(f"{base}/api/access/datafile/{df['id']}?format=original", _member(out, rel))
     elif "osf.io" in host:
         node = urllib.parse.urlparse(url).path.strip("/").split("/")[0]
         info.update(kind="osf", node=node)
@@ -218,7 +272,7 @@ def fetch_package(source: str, out: Path) -> dict:
                                 capture_output=True, text=True).stdout.strip()
         shutil.rmtree(out / "_gh" / ".git")
         src = out / "_gh" / sub if sub else out / "_gh"
-        if not src.is_dir():
+        if not src.is_dir() or not _inside(src, out / "_gh"):
             raise FetchError(f"The folder {sub} was not found in github.com/{owner}/{repo}.")
         for p in src.iterdir():
             shutil.move(str(p), out / p.name)
@@ -290,9 +344,10 @@ def unpack_archives(folder: Path, depth: int = 2) -> list[str]:
                 elif name.endswith(".rar"):
                     from unrar.cffi import rarfile  # pip install unrar-cffi
                     r = rarfile.RarFile(str(a))
+                    _check_archive(((i.filename, getattr(i, "file_size", 0)) for i in r.infolist()), dest)
                     for n in r.namelist():
                         t = (dest / n).resolve()
-                        if not str(t).startswith(str(dest.resolve())) or n.endswith("/") or t.is_dir():
+                        if not _inside(t, dest) or n.endswith("/") or t.is_dir():
                             continue
                         if any(x.startswith(n + "/") for x in r.namelist()):
                             t.mkdir(parents=True, exist_ok=True)  # directory entry without slash
@@ -302,13 +357,16 @@ def unpack_archives(folder: Path, depth: int = 2) -> list[str]:
                 elif name.endswith(".7z"):
                     import py7zr  # pip install py7zr
                     with py7zr.SevenZipFile(a) as z:
+                        _check_archive(((i.filename, i.uncompressed) for i in z.list()), dest)
                         z.extractall(dest)
                 else:
                     with tarfile.open(a) as t:
+                        _check_archive(((i.name, i.size) for i in t), dest)
                         t.extractall(dest, filter="data")
                 done.append(a.name)
             except Exception as e:  # keep going; the report lists what could not be opened
                 done.append(f"{a.name} (could not unpack: {type(e).__name__}: {e})")
+    drop_links(folder)
     for junk in Path(folder).rglob(".DS_Store"):
         junk.unlink()
     for junk in Path(folder).rglob("__MACOSX"):

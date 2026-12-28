@@ -1,4 +1,4 @@
-"""Command line:  python -m replicaudit run|batch|report ..."""
+"""Command line:  python -m replicaudit run|batch|report|review|publish|status|reaudit|verify|bundle|methods|site ..."""
 from __future__ import annotations
 
 import argparse
@@ -6,9 +6,11 @@ import csv
 import json
 from pathlib import Path
 
+from . import provenance
 from .backends import make_backend
 from .pipeline import Audit
 from .report import build_report
+from .verdicts import METHODOLOGY_VERSION
 
 
 def _common(p):
@@ -21,6 +23,69 @@ def _common(p):
     p.add_argument("--robustness", default="main", choices=["main", "all", "none"])
     p.add_argument("--n-robust", type=int, default=8)
     p.add_argument("--timeout", type=int, default=900, help="seconds per script")
+
+
+def _review(a, review):
+    from .verdicts import label
+    d = Path(a.audit_dir)
+    if a.cmd == "review":
+        if a.claim:
+            if not a.decision:
+                raise review.ReviewError("--decision is required")
+            review.snapshot(d)
+            e = review.decide(d, a.claim, a.decision, a.reviewer, a.comment, a.verdict, a.candidate)
+            print(f"{a.claim}: {e['decision']}" + (f", {label(e['verdict'])}" if e.get("verdict") else ""))
+            return
+        r = review.load(d)
+        for c in json.loads((d / "audit.json").read_text()).get("claims", []):
+            f = review.final(c, r)
+            print(f"{c['id']:<14}{label(f.get('verdict')):<34}{'reviewed' if f['reviewed'] else 'OPEN'}")
+            for i, k in enumerate(f.get("candidates") or [], 1):
+                print(f"    {i}. {k['term']} = {k['b']} (se {k['se']}), outcome {k['outcome']}, N {k['n']}; {k['file']}:{k['line']}")
+        return
+    if a.cmd == "status":
+        review.snapshot(d)
+        print(f"{d.name} is now {review.set_status(d, a.to, a.by, a.note, a.replaced_by)['status']}.")
+        return
+    rv = d / "review.md"
+    if review.missing(d):
+        raise review.ReviewError("these claims have no reviewer decision yet: " + ", ".join(review.missing(d)) + ". Use the review command.")
+    if not rv.exists():
+        import time
+        rv.write_text(f"---\nreviewer: {a.reviewer}\ndate: {time.strftime('%Y-%m-%d')}\n---\n{REVIEW_STUB}\n\n## Suggestions\n")
+    if REVIEW_STUB in rv.read_text():
+        raise review.ReviewError(f"write the assessment in {rv} first, then publish again")
+    review.snapshot(d)
+    s = review.set_status(d, "published", a.reviewer, a.note)
+    print(f"{d.name} marked as published (version {s['version']}). Commit and push; the website and PDF report rebuild automatically.")
+
+
+REVIEW_STUB = "Write your assessment here in plain language."
+
+
+def _reaudit(a):
+    """A new audit folder with the same claims. The earlier audit, its verdicts and its methodology stay untouched."""
+    old = Path(a.audit_dir)
+    sub = json.loads((old / "submission.json").read_text())
+    new = old.parent / f"{old.name}-v{METHODOLOGY_VERSION.split('.')[0]}"
+    if new.exists():
+        raise SystemExit(f"{new} already exists")
+    claims = next((old / f for f in ("claims_submitted.csv", "claims_extracted.json") if (old / f).exists()), None)
+    if claims is None:
+        raise SystemExit("the earlier audit has no saved list of claims")
+    new.mkdir()
+    (new / claims.name).write_bytes(claims.read_bytes())
+    sub.update(slug=new.name, status="unreviewed", reaudit_of=old.name, methodology_version=METHODOLOGY_VERSION)
+    for k in ("published", "error", "version"):
+        sub.pop(k, None)
+    (new / "submission.json").write_text(json.dumps(sub, indent=2, ensure_ascii=False))
+    audit = Audit(make_backend(a.backend, a.model, a.fixtures, a.base_url), a.package, new, claims=new / claims.name,
+                  max_attempts=a.max_attempts, robustness=a.robustness, n_robust=a.n_robust, timeout=a.timeout)
+    audit.state["title"] = sub.get("title")
+    audit.run()
+    build_report(new)
+    provenance.write(new, audit.state, sub)
+    print(new)
 
 
 def main(argv=None):
@@ -54,9 +119,38 @@ def main(argv=None):
                     help="fetch: download only (may use private-upload credentials); audit: run on downloaded materials")
     _common(it)
 
-    pb = sub.add_parser("publish", help="mark an audit as reviewed and published (writes review.md if missing)")
+    rv = sub.add_parser("review", help="record a reviewer's decision for one claim, or list what is open")
+    rv.add_argument("audit_dir")
+    rv.add_argument("--claim", help="claim ID; leave out to list all claims")
+    rv.add_argument("--decision", choices=["confirm", "change", "unresolved"])
+    rv.add_argument("--verdict", help="new verdict (with --decision change)")
+    rv.add_argument("--candidate", type=int, help="number of the candidate that is the paper's model (with --decision change)")
+    rv.add_argument("--comment", default="")
+    rv.add_argument("--reviewer")
+
+    ss = sub.add_parser("status", help="withdraw a published audit, or mark it as superseded")
+    ss.add_argument("audit_dir")
+    ss.add_argument("--set", required=True, choices=["unreviewed", "withdrawn", "superseded"], dest="to")
+    ss.add_argument("--by", required=True)
+    ss.add_argument("--note", default="")
+    ss.add_argument("--replaced-by")
+
+    ra = sub.add_parser("reaudit", help="audit again with the current engine; the old audit is kept as it is")
+    ra.add_argument("audit_dir")
+    ra.add_argument("--package", required=True)
+    _common(ra)
+
+    vf = sub.add_parser("verify", help="check the saved outputs of an audit against its manifest")
+    vf.add_argument("audit_dir")
+    bd = sub.add_parser("bundle", help="zip everything public about one audit")
+    bd.add_argument("audit_dir")
+    bd.add_argument("--out")
+    sub.add_parser("methods", help="print the registry of supported methods")
+
+    pb = sub.add_parser("publish", help="publish an audit once every claim has a reviewer's decision (writes review.md if missing)")
     pb.add_argument("audit_dir")
     pb.add_argument("--reviewer", required=True)
+    pb.add_argument("--note", default="")
 
     rp2 = sub.add_parser("report-pdf", help="typeset the LaTeX/PDF report for one audit")
     rp2.add_argument("audit_dir")
@@ -81,20 +175,28 @@ def main(argv=None):
         pdf = compile_pdf(t)
         print(pdf or f"LaTeX source written to {t}; no TeX engine found or compilation failed")
         return
-    if a.cmd == "publish":
-        import time as _t
-        d = Path(a.audit_dir)
-        sj = d / "submission.json"
-        rec = json.loads(sj.read_text())
-        rec["status"] = "published"
-        rec["published"] = _t.strftime("%Y-%m-%d")
-        sj.write_text(json.dumps(rec, indent=2, ensure_ascii=False))
-        rv = d / "review.md"
-        if not rv.exists():
-            rv.write_text(f"---\nreviewer: {a.reviewer}\ndate: {_t.strftime('%Y-%m-%d')}\n---\n"
-                          "Write your assessment here in plain language.\n\n## Suggestions\n- Your own suggestions, one per line.\n")
-            print(f"Created {rv}: write your assessment, then commit.")
-        print(f"{d.name} marked as published. Commit and push; the website and PDF report rebuild automatically.")
+    if a.cmd == "methods":
+        from .methods import markdown
+        print(markdown())
+        return
+    if a.cmd == "verify":
+        from .provenance import verify
+        bad = verify(a.audit_dir)
+        print("\n".join(bad) or "All checksums match.")
+        raise SystemExit(1 if bad else 0)
+    if a.cmd == "bundle":
+        from .provenance import bundle
+        print(bundle(Path(a.audit_dir), Path(a.out or f"{Path(a.audit_dir).name}.zip")))
+        return
+    if a.cmd in ("review", "status", "publish"):
+        from . import review
+        try:
+            _review(a, review)
+        except review.ReviewError as e:
+            raise SystemExit(f"Not done: {e}")
+        return
+    if a.cmd == "reaudit":
+        _reaudit(a)
         return
 
     opts = dict(max_attempts=a.max_attempts, robustness=a.robustness, n_robust=a.n_robust, timeout=a.timeout)
@@ -125,7 +227,9 @@ def main(argv=None):
         audit.state["title"] = a.title
         audit.state["note"] = a.note
         audit.run()
-        print("report:", build_report(a.out))
+        report = build_report(a.out)
+        provenance.write(Path(a.out), audit.state)
+        print("report:", report)
         return
 
     # batch
@@ -146,13 +250,9 @@ def main(argv=None):
             st = audit.run()
             build_report(run_dir)
             verdicts = [(c.get("compare") or {}).get("verdict", "failed") for c in st["claims"]]
-            fragile = [c["id"] for c in st["claims"]
-                       if ((c.get("robustness") or {}).get("summary") or {}).get("fragile")]
-            summary.append({"paper": name, "claims": len(verdicts),
-                            **{v: verdicts.count(v) for v in ("exact", "close", "same_sign", "different", "failed")},
-                            "fragile_claims": " ".join(fragile)})
+            summary.append({"paper": name, "claims": len(verdicts), **{v: verdicts.count(v) for v in sorted(set(verdicts))}})
         except Exception as e:  # one broken paper must not stop the batch
-            summary.append({"paper": name, "claims": 0, "failed": 0, "error": str(e)[:300]})
+            summary.append({"paper": name, "claims": 0, "error": str(e)[:300]})
         with open(out / "batch_summary.json", "w") as fh:
             json.dump(summary, fh, indent=2)
     print(json.dumps(summary, indent=2))
