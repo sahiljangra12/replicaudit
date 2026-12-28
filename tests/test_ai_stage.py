@@ -1,0 +1,81 @@
+"""The setup code, prompts and error messages of the AI stage, with scripted answers instead of a model."""
+import re
+
+import pytest
+
+from benchmarks import ai_stage
+from replicaudit import prompts
+from replicaudit.backends import Backend
+from replicaudit.inspect_pkg import relevant_code
+from replicaudit.pipeline import parse_variants, short_error
+
+FE = 'import pyfixest as pf\nm = pf.feols("crop ~ policy + rain | county + year", data=df, vcov={"CRV1": "county"})\nreport(m, "policy")'
+MERGE = 'd = df.dropna(subset=["school"])\nm = smf.ols("wage ~ exporter + school + age", d).fit(cov_type="cluster", cov_kwds={"groups": d["firm"]})\nreport(m, "exporter")'
+# reads a package file from the wrong folder, as the free model did on the live site
+PREP = 'd = pd.read_csv(os.path.join(os.environ["WORK_DIR"], "people.csv")).merge(read("firms.csv"), on="firm")\nsave(d)'
+
+
+class Scripted(Backend):
+    model = "scripted"
+
+    def __init__(self, good, first=None):
+        self.good, self.first, self.seen = good, first, []
+
+    def complete(self, key, system, user):
+        self.seen.append((key, user))
+        if key.startswith("prep"):
+            return f"```python\n{PREP}\n```"
+        if key.startswith("robust"):
+            return f"```python\n# name: same model\n# why: a check\n# changes_estimand: false\n{self.good}\n```\ntext\n```python\n# name: broken\nreport(m, 'x')\n```"
+        return f"```python\n{self.first if self.first and key.endswith('attempt1') else self.good}\n```"
+
+
+def case(name):
+    return next(c for c in ai_stage.cases() if c[1] == name)
+
+
+def test_one_file_package_needs_no_model_for_the_data_step():
+    b = Scripted(FE, "m = smf.ols('nope ~ 1', df).fit()\nreport(m, 'x')")
+    r = ai_stage.run(case("stata fixed effects"), b, 2, 300, True)
+    assert not [k for k, _ in b.seen if k.startswith("prep")]
+    assert r["agrees"] and not r["false_agreement"] and r["attempts"] == 2
+    assert (r["variants_ran"], r["variants_failed"]) == (1, 1)
+    retry = next(u for k, u in b.seen if k == "rebuild/right/attempt2")
+    assert "name 'nope' is not defined" in retry and "site-packages" not in retry
+    said = " ".join(u for _, u in b.seen)
+    for v in r["truth"][:2]:  # the model never sees a reported number
+        assert f"{v:.3f}" not in said and f"{v:.2f}" not in said
+
+
+def test_files_are_found_in_either_folder():
+    r = ai_stage.run(case("stata merge"), Scripted(MERGE), 1, 300, False)
+    assert r["prep"] and r["agrees"] and not r["false_agreement"]
+
+
+def test_report_names_the_coefficients_it_has():
+    r = ai_stage.run(case("stata merge"), Scripted(MERGE.replace('"exporter")', '"export")')), 1, 300, False)
+    assert not r["script_ran"] and "Intercept, exporter, school, age" in r["errors"][-1]
+
+
+def test_variants_in_json_still_work():
+    assert parse_variants('```json\n[{"name": "a", "code": "x"}]\n```') == [{"name": "a", "code": "x"}]
+    with pytest.raises(ValueError):
+        parse_variants("I cannot do that")
+
+
+def test_code_is_chosen_for_the_claim():
+    text = "===== big.do =====\n" + "gen q = 1\n" * 300 + "\n\n===== main.do =====\nreg wage union\n\n===== README.md =====\nwage union"
+    out = relevant_code(text, [{"variable": "union", "outcome": "wage"}], 600)
+    assert out.startswith("===== main.do =====") and "[cut here" in out and len(out) < 700
+    assert relevant_code(text, [], 10**6) == text
+
+
+def test_error_is_short():
+    t = 'script failed:\nTraceback (most recent call last):\n  File "/tmp/a/scripts/x.py", line 7, in <module>\n    m = f(d)\n  File "/lib/pandas/a.py", line 1, in g\n    raise K\nKeyError: \'wage\''
+    assert short_error(t) == "At the line: m = f(d)\nKeyError: 'wage'"
+    assert short_error("timed out after 5s") == "timed out after 5s"
+
+
+def test_setup_code_is_in_the_prompts_promise():
+    for name in ("read", "save", "report"):
+        assert re.search(rf"^def {name}\(", prompts.PRELUDE, re.M)

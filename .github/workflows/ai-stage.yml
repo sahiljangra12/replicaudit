@@ -1,0 +1,41 @@
+name: AI stage check
+# The free model on this machine rebuilds simulated packages with known answers. Runs by hand, and when the AI stage changes.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["replicaudit/prompts.py", "benchmarks/ai_stage.py", ".github/workflows/ai-stage.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: ai-stage-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ["qwen2.5-coder:3b", "qwen2.5-coder:7b"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -q -r requirements.txt
+      - name: Start the model
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh >/dev/null 2>&1
+          sudo systemctl stop ollama 2>/dev/null || true
+          (OLLAMA_CONTEXT_LENGTH=16384 OLLAMA_NUM_PARALLEL=1 ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &)
+          for i in $(seq 1 30); do curl -s localhost:11434/api/tags >/dev/null && break; sleep 2; done
+          ollama pull "${{ matrix.model }}" >/dev/null 2>&1 && ollama list
+      - name: Rebuild the test packages
+        env:
+          REPLICAUDIT_REQUIRE_ISOLATION: "1"
+          LLM_TIMEOUT: "300"
+          LLM_MAX_TOKENS: "2000"
+        run: python -m benchmarks.ai_stage --model "${{ matrix.model }}" --split development --out "$RUNNER_TEMP/ai.json"

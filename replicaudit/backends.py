@@ -15,6 +15,7 @@ from pathlib import Path
 class Backend:
     name = "base"
     external = False   # True when prompts leave this machine
+    code_chars = 60000  # how much of the authors' code fits into one prompt
 
     def complete(self, key: str, system: str, user: str) -> str:  # pragma: no cover
         raise NotImplementedError
@@ -61,6 +62,8 @@ class OpenAICompatBackend(Backend):
         self.model = model
         host = urllib.parse.urlparse(str(self.client.base_url)).hostname or ""
         self.external = host not in ("localhost", "127.0.0.1", "::1")
+        if not self.external:  # a small model on this machine: a longer prompt is cut without warning, and slow to read
+            self.code_chars = int(os.environ.get("LLM_CODE_CHARS", 14000))
 
     def complete(self, key, system, user):
         r = self.client.chat.completions.create(
@@ -104,6 +107,7 @@ class LoggingBackend(Backend):
         self.log_dir = Path(log_dir)
         self.log_dir.mkdir(parents=True, exist_ok=True)
         self.external = inner.external
+        self.code_chars = inner.code_chars
         self.calls = 0
         self.usage = {"prompt_characters": 0, "answer_characters": 0, "seconds": 0.0}
 
