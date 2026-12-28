@@ -1,0 +1,20 @@
+
+Call:
+lm(formula = attendance ~ tutoring + age, data = d)
+
+Residuals:
+     Min       1Q   Median       3Q      Max 
+-2.61801 -0.67542  0.00968  0.60577  2.54295 
+
+Coefficients:
+            Estimate Std. Error t value Pr(>|t|)    
+(Intercept)  3.05541    0.05290  57.753  < 2e-16 ***
+tutoring    -0.18626    0.05253  -3.546 0.000457 ***
+age          0.07881    0.05315   1.483 0.139209    
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 0.8994 on 288 degrees of freedom
+Multiple R-squared:  0.04838,	Adjusted R-squared:  0.04178 
+F-statistic: 7.322 on 2 and 288 DF,  p-value: 0.0007915
+

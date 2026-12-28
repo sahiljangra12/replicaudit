@@ -1,0 +1,21 @@
+
+Call:
+glm(formula = calls ~ forest.cover + elevation, family = poisson, 
+    data = d)
+
+Coefficients:
+             Estimate Std. Error z value Pr(>|z|)    
+(Intercept)   0.28566    0.03326   8.588  < 2e-16 ***
+forest.cover -0.22077    0.03263  -6.765 1.33e-11 ***
+elevation    -0.03746    0.03449  -1.086    0.277    
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+(Dispersion parameter for poisson family taken to be 1)
+
+    Null deviance: 829.53  on 697  degrees of freedom
+Residual deviance: 782.70  on 695  degrees of freedom
+AIC: 2042.4
+
+Number of Fisher Scoring iterations: 5
+

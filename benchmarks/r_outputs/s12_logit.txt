@@ -1,0 +1,21 @@
+
+Call:
+glm(formula = crisis ~ trade_share + polity2, family = binomial, 
+    data = d)
+
+Coefficients:
+            Estimate Std. Error z value Pr(>|z|)    
+(Intercept) -0.09899    0.08408  -1.177    0.239    
+trade_share -0.67501    0.09412  -7.172 7.39e-13 ***
+polity2     -0.01251    0.08191  -0.153    0.879    
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+(Dispersion parameter for binomial family taken to be 1)
+
+    Null deviance: 863.19  on 623  degrees of freedom
+Residual deviance: 804.35  on 621  degrees of freedom
+AIC: 810.35
+
+Number of Fisher Scoring iterations: 4
+

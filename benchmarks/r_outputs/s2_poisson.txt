@@ -1,0 +1,20 @@
+
+Call:
+glm(formula = plots ~ rainfall + slope, family = poisson, data = d)
+
+Coefficients:
+            Estimate Std. Error z value Pr(>|z|)    
+(Intercept)  0.24439    0.05722   4.271 1.95e-05 ***
+rainfall    -0.28992    0.05498  -5.273 1.34e-07 ***
+slope       -0.08433    0.05412  -1.558    0.119    
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+(Dispersion parameter for poisson family taken to be 1)
+
+    Null deviance: 325.85  on 253  degrees of freedom
+Residual deviance: 296.16  on 251  degrees of freedom
+AIC: 749.21
+
+Number of Fisher Scoring iterations: 5
+

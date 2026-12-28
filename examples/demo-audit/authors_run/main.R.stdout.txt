@@ -1,0 +1,109 @@
+Table 1: yields
+
+Call:
+lm(formula = yield_t ~ trained + rain, data = d)
+
+Residuals:
+     Min       1Q   Median       3Q      Max 
+-2.01699 -0.40807  0.01276  0.43187  2.04322 
+
+Coefficients:
+            Estimate Std. Error t value Pr(>|t|)    
+(Intercept)  2.38469    0.02576  92.582  < 2e-16 ***
+trained      0.24812    0.03634   6.828 1.38e-11 ***
+rain         0.10610    0.01833   5.787 9.19e-09 ***
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 0.6225 on 1173 degrees of freedom
+  (24 observations deleted due to missingness)
+Multiple R-squared:  0.06133,	Adjusted R-squared:  0.05973 
+F-statistic: 38.32 on 2 and 1173 DF,  p-value: < 2.2e-16
+
+Table 2: other outcomes
+
+Call:
+lm(formula = log(income) ~ trained + rain + log(land), data = d)
+
+Residuals:
+     Min       1Q   Median       3Q      Max 
+-1.54002 -0.37426 -0.01757  0.36333  1.84980 
+
+Coefficients:
+             Estimate Std. Error t value Pr(>|t|)    
+(Intercept)  5.983065   0.022868 261.637  < 2e-16 ***
+trained      0.082160   0.031042   2.647  0.00824 ** 
+rain        -0.007086   0.015634  -0.453  0.65044    
+log(land)    0.346139   0.030809  11.235  < 2e-16 ***
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 0.5307 on 1172 degrees of freedom
+  (24 observations deleted due to missingness)
+Multiple R-squared:  0.1001,	Adjusted R-squared:  0.09783 
+F-statistic: 43.47 on 3 and 1172 DF,  p-value: < 2.2e-16
+
+
+Call:
+glm(formula = adopted ~ trained, family = binomial, data = d)
+
+Coefficients:
+            Estimate Std. Error z value Pr(>|z|)    
+(Intercept) -0.38866    0.08362  -4.648 3.35e-06 ***
+trained      0.62072    0.11697   5.307 1.12e-07 ***
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+(Dispersion parameter for binomial family taken to be 1)
+
+    Null deviance: 1661.9  on 1199  degrees of freedom
+Residual deviance: 1633.4  on 1198  degrees of freedom
+AIC: 1637.4
+
+Number of Fisher Scoring iterations: 4
+
+Table 3: yields by group
+
+Call:
+lm(formula = yield_t ~ trained * female, data = d)
+
+Residuals:
+     Min       1Q   Median       3Q      Max 
+-1.97946 -0.41056  0.00911  0.41422  1.92045 
+
+Coefficients:
+               Estimate Std. Error t value Pr(>|t|)    
+(Intercept)     2.32366    0.03729  62.310  < 2e-16 ***
+trained         0.28911    0.05106   5.662 1.87e-08 ***
+female          0.11598    0.05179   2.240   0.0253 *  
+trained:female -0.09123    0.07296  -1.250   0.2114    
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 0.6307 on 1196 degrees of freedom
+Multiple R-squared:  0.03922,	Adjusted R-squared:  0.03681 
+F-statistic: 16.27 on 3 and 1196 DF,  p-value: 2.268e-10
+
+
+Call:
+lm(formula = yield_t ~ trained * female + rain, data = d)
+
+Residuals:
+     Min       1Q   Median       3Q      Max 
+-2.02436 -0.40482  0.01788  0.43388  2.04823 
+
+Coefficients:
+               Estimate Std. Error t value Pr(>|t|)    
+(Intercept)     2.33591    0.03701  63.111  < 2e-16 ***
+trained         0.28904    0.05073   5.697 1.54e-08 ***
+female          0.09462    0.05159   1.834   0.0669 .  
+rain            0.10399    0.01836   5.663 1.87e-08 ***
+trained:female -0.07789    0.07272  -1.071   0.2844    
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 0.6221 on 1171 degrees of freedom
+  (24 observations deleted due to missingness)
+Multiple R-squared:  0.06411,	Adjusted R-squared:  0.06091 
+F-statistic: 20.05 on 4 and 1171 DF,  p-value: 5.485e-16
+

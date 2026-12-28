@@ -1,0 +1,21 @@
+
+Call:
+glm(formula = relapse ~ dose + baseline_age, family = binomial, 
+    data = d)
+
+Coefficients:
+             Estimate Std. Error z value Pr(>|z|)    
+(Intercept)   0.04196    0.08105   0.518    0.605    
+dose          0.58179    0.08608   6.759 1.39e-11 ***
+baseline_age -0.07622    0.08455  -0.901    0.367    
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+(Dispersion parameter for binomial family taken to be 1)
+
+    Null deviance: 915.67  on 660  degrees of freedom
+Residual deviance: 863.78  on 658  degrees of freedom
+AIC: 869.78
+
+Number of Fisher Scoring iterations: 4
+

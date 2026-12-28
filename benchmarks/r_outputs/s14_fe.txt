@@ -1,0 +1,40 @@
+
+Call:
+lm(formula = richness ~ forest.cover + elevation + factor(ecoregion), 
+    data = d)
+
+Residuals:
+     Min       1Q   Median       3Q      Max 
+-2.47776 -0.71493  0.04213  0.69148  2.94162 
+
+Coefficients:
+                    Estimate Std. Error t value Pr(>|t|)    
+(Intercept)          8.32195    0.15732  52.898  < 2e-16 ***
+forest.cover        -0.41977    0.03860 -10.874  < 2e-16 ***
+elevation           -0.26994    0.04112  -6.565 1.04e-10 ***
+factor(ecoregion)2  -0.09555    0.23415  -0.408  0.68334    
+factor(ecoregion)3  -0.28908    0.21875  -1.321  0.18679    
+factor(ecoregion)4  -0.16016    0.23972  -0.668  0.50430    
+factor(ecoregion)5  -0.35597    0.24432  -1.457  0.14559    
+factor(ecoregion)6   0.02296    0.24687   0.093  0.92593    
+factor(ecoregion)7   0.04097    0.23401   0.175  0.86107    
+factor(ecoregion)8  -0.02877    0.24710  -0.116  0.90735    
+factor(ecoregion)9   0.43617    0.23180   1.882  0.06030 .  
+factor(ecoregion)10  0.34273    0.22392   1.531  0.12634    
+factor(ecoregion)11  0.26050    0.25561   1.019  0.30851    
+factor(ecoregion)12  0.51186    0.21739   2.355  0.01883 *  
+factor(ecoregion)13  0.22817    0.22138   1.031  0.30307    
+factor(ecoregion)14  0.19349    0.22526   0.859  0.39067    
+factor(ecoregion)15  0.14761    0.24191   0.610  0.54196    
+factor(ecoregion)16  0.45107    0.23190   1.945  0.05217 .  
+factor(ecoregion)17  0.33272    0.23179   1.435  0.15163    
+factor(ecoregion)18  0.76946    0.24702   3.115  0.00192 ** 
+factor(ecoregion)19  0.71680    0.22141   3.237  0.00127 ** 
+factor(ecoregion)20  0.65801    0.23561   2.793  0.00537 ** 
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 1.007 on 676 degrees of freedom
+Multiple R-squared:  0.2542,	Adjusted R-squared:  0.2311 
+F-statistic: 10.97 on 21 and 676 DF,  p-value: < 2.2e-16
+

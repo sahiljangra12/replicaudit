@@ -4,8 +4,10 @@
 // Exposes window.RAEstimates.fromArrayBuffer(buf, {source}) -> Promise<[suggestion]>
 (function () {
   var NUM = /^[-+]?(\d+)?\.\d+$|^[-+]?\d+$/;
-  var COEF = /^([-+]?(?:\d+)?\.\d+|[-+]?\d+\.\d*)(\*{1,3}|†)?$/;
-  var SE = /^[\(\[]([-+]?(?:\d+)?\.\d+)[\)\]]$/;
+  var COEF = /^([-+]?(?:\d{1,3}(?:,\d{3})+|\d+)?\.\d+(?:[eE][-+]?\d+)?|[-+]?\d+\.\d*)(\*{1,3}|†)?$/;
+  var SE = /^[\(\[]([-+]?(?:\d{1,3}(?:,\d{3})+|\d+)?\.\d+(?:[eE][-+]?\d+)?)[\)\]]$/;
+  var CI = /^[\(\[]([-+]?\d*\.\d+)[,;]([-+]?\d*\.\d+)[\)\]]$/;   // [0.12,0.34], glued in linesOf
+  var DEPVAR = /^(?:dep(?:endent|\.)?\s*var(?:iable|\.)?|outcome(?:\s+variable)?)\s*[:.=]\s*(\S.{0,60})$/i;
   var HEADNUM = /^\((\d{1,2})\)$/;
   var TABLE = /^(?:Table|TABLE)\s+(S?\d+[A-Za-z]?)[\.:]?/;
   var NROW = /^(observations|obs\.?|n|number of obs\.?|sample size|no\. of observations)$/i;
@@ -54,6 +56,8 @@
                   (stars && gap < 14 && /\d/.test(p.t) && !/\*/.test(p.t)))) {
           if (!stars) p.nw = t.x + t.w - p.x;
           p.t += t.t; p.w = t.x + t.w - p.x;
+        } else if (p && /^[\(\[][-+.\d,;]*$/.test(p.t) && /^[-+.\d,;]*[\)\]]?$/.test(t.t) && gap < 12) {
+          p.t += t.t; p.w = t.x + t.w - p.x; p.nw = p.w;   // "(" "0" "." "12" ")" or "[0.12," "0.34]" is one bracket
         } else { var c = Object.assign({}, t); c.nw = /^(\*{1,3}|†)$/.test(t.t) ? 0 : t.w; merged.push(c); }
       });
       L.toks = merged;
@@ -69,10 +73,12 @@
     for (var i = 0; i < lines.length; i++) {
       var L = lines[i];
       var tm = L.text.match(TABLE);
-      if (tm) { state.table = tm[1]; state.heads = null; state.title = L.text.slice(0, 120); state.nrows = []; continue; }
+      if (tm) { state.table = tm[1]; state.heads = null; state.title = L.text.slice(0, 120); state.nrows = []; state.outcome = null; state.lastLabel = ""; continue; }
+      var dv = state.table && L.text.match(DEPVAR);
+      if (dv) { state.outcome = dv[1].trim(); continue; }
       var heads = L.toks.filter(function (t) { return HEADNUM.test(t.t); });
       if (heads.length >= 2 && heads.length >= L.toks.length - 1) { state.heads = heads.map(function (t) { return { n: +t.t.match(HEADNUM)[1], x: cx(t) }; }); continue; }
-      var label = L.toks.filter(function (t) { return !NUM.test(t.t.replace(/\*+$/, "").replace(/,/g, "")) && !SE.test(t.t) && !/^[\*†]+$/.test(t.t); }).map(function (t) { return t.t; }).join(" ");
+      var label = L.toks.filter(function (t) { return !NUM.test(t.t.replace(/\*+$/, "").replace(/,/g, "")) && !SE.test(t.t) && !CI.test(t.t) && !COEF.test(t.t) && !/^[\*†]+$/.test(t.t); }).map(function (t) { return t.t; }).join(" ");
       if (NROW.test(label.replace(/[:.]$/, "")) && state.table) {
         L.toks.forEach(function (t) { var v = t.t.replace(/,/g, ""); if (/^\d{2,}$/.test(v)) state.nrows.push({ x: cx(t), n: v, idx: out.length }); });
         // fill N for suggestions already found in this table
@@ -83,9 +89,10 @@
       if (!coefs.length) continue;
       var next = lines[i + 1];
       coefs.forEach(function (c, k) {
-        var se = null;
+        var se = null, ci = null;
         var after = L.toks[L.toks.indexOf(c) + 1];
         if (after && SE.test(after.t) && after.x - (c.x + c.w) < 30) se = after.t.match(SE)[1];
+        else if (after && CI.test(after.t) && after.x - (c.x + c.w) < 30) ci = after.t.match(CI);
         else {
           // look in the next few lines below for the closest bracketed number in the same column
           var best = null, bd = 1e9;
@@ -93,20 +100,26 @@
             var Lj = lines[j];
             if (L.y - Lj.y > Math.max(L.h, 7) * 2.6) break;
             Lj.toks.forEach(function (t) {
-              if (!SE.test(t.t)) return;
+              if (!SE.test(t.t) && !CI.test(t.t)) return;
               var d = Math.abs(cx(t) - cx(c));
               if (d < Math.max(24, (c.nw || c.w)) && d < bd) { bd = d; best = t; }
             });
             if (best) break;
           }
-          if (best) se = best.t.match(SE)[1];
+          if (best && CI.test(best.t)) ci = best.t.match(CI);
+          else if (best) se = best.t.match(SE)[1];
         }
-        if (se === null) return;
+        if (se === null && !ci) return;
         var m = c.t.match(COEF);
         var col = state.heads ? nearestHead(state.heads, cx(c)) : k + 1;
         var lab = label || state.lastLabel || "";
-        out.push({ source: source, page: pageNo, table: state.table || null, col: col, label: lab.slice(0, 70),
-                   b: m[1], stars: m[2] || "", se: se, n: "", cx: cx(c) });
+        var warn = [];   // how sure the reading is; shown to the person who confirms the list
+        if (!label) warn.push(lab ? "row label taken from the line above" : "no row label");
+        if (!state.heads) warn.push("no column numbers in the header; column counted from the left");
+        if (!state.table) warn.push("not inside a numbered table");
+        out.push({ source: source, page: pageNo, heads: !!state.heads, outcome: state.outcome || "", warnings: warn,
+                   ci_low: ci ? ci[1] : "", ci_high: ci ? ci[2] : "", bbox: [c.x, L.y, c.w, L.h].map(function (v) { return Math.round(v * 10) / 10; }), table: state.table || null, col: col, label: lab.slice(0, 70),
+                   b: m[1], stars: m[2] || "", se: se || "", n: "", cx: cx(c) });
       });
       if (label) state.lastLabel = label;
     }
@@ -128,7 +141,7 @@
     // drop duplicates, give IDs and descriptions, propose a headline
     var seen = {}, out = [];
     all.forEach(function (s) {
-      var key = [s.table, s.col, s.b, s.se].join("|");
+      var key = [s.table, s.col, s.label, s.b, s.se, s.ci_low].join("|");
       if (seen[key]) return; seen[key] = 1;
       var t = s.table ? "T" + s.table.replace(/^S/, "S") : "P" + s.page;
       s.id = (t + "c" + s.col).replace(/\s+/g, "");
@@ -136,6 +149,7 @@
       out.push(s);
     });
     var occ = {};
+    out.forEach(function (s) { if (!s.n) s.warnings.push("no sample size found"); });
     out.forEach(function (s) { occ[s.id] = (occ[s.id] || 0) + 1; if (occ[s.id] > 1) s.id += "r" + occ[s.id]; });
     // headline guess: first main-text table, first row, last column
     var main = out.filter(function (s) { return s.table && !/^S/.test(s.table); });

@@ -2,7 +2,9 @@
 
 R and Python run directly. Stata runs only if a licensed `stata`/`stata-mp`/`stata-se` binary is on PATH;
 otherwise the package is marked for translation by the AI stage. Every change made to the authors' files
-(only: disabling hard-coded working-directory lines) is recorded in the log.
+(only: disabling hard-coded working-directory calls) is recorded.
+
+Everything here runs through isolation.run: installing packages has network access, the scripts do not.
 """
 from __future__ import annotations
 
@@ -10,10 +12,11 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 import time
 from pathlib import Path
+
+from . import isolation
 
 LANG_EXT = {"R": (".r", ".rmd"), "Python": (".py", ".ipynb"), "Stata": (".do",), "Julia": (".jl",), "MATLAB": (".m",)}
 ENTRY_RE = re.compile(r"(^|[_\-\s])(master|main|run_?all|runall|make|replicate|replication|run)([_\-\s.]|$)", re.I)
@@ -76,39 +79,46 @@ def py_packages(root: Path) -> list[str]:
     return sorted(PY_MAP.get(m, m) for m in mods if m not in std and m not in local and m != "__future__")
 
 
-def install(lang: str, root: Path, scripts, log) -> None:
+def install(lang: str, root: Path, scripts, log, lib: Path) -> dict:
+    """Install what the scripts load into `lib`, a folder used by this job only.
+    Returns {"requested": [...], "from": "lockfile" | "requirements" | "guessed from the code", "exit": ...}."""
     if lang == "R":
         pk = r_packages(scripts, root)
         if not pk:
-            return
+            return {"requested": []}
         log(f"installing R packages: {', '.join(pk)}")
-        repo = os.environ.get("R_REPO", "https://packagemanager.posit.co/cran/__linux__/noble/latest")
-        code = (f"options(repos=c(CRAN='{repo}'), HTTPUserAgent=sprintf('R/%s R (%s)', getRversion(), "
-                f"paste(getRversion(), R.version$platform, R.version$arch, R.version$os)));"
+        code = ("options(repos=c(CRAN=Sys.getenv('R_REPO','https://packagemanager.posit.co/cran/__linux__/noble/latest')), "
+                "HTTPUserAgent=sprintf('R/%s R (%s)', getRversion(), paste(getRversion(), R.version$platform, R.version$arch, R.version$os)));"
                 f"pk <- c({','.join(repr(p) for p in pk)}); need <- pk[!pk %in% rownames(installed.packages())];"
-                f"if (length(need)) install.packages(need, Ncpus=4, quiet=TRUE)")
-        try:
-            r = subprocess.run(["Rscript", "-e", code], capture_output=True, text=True, timeout=_install_limit())
-            log(f"R install exit {r.returncode}" + (": " + r.stderr[-600:] if r.returncode else ""))
-        except subprocess.TimeoutExpired:
-            log("R package installation stopped at the time limit")
-    elif lang == "Python":
-        pk = py_packages(root)
-        req = next(iter(root.rglob("requirements*.txt")), None)
-        try:
-            if req:
-                log(f"installing {req.relative_to(root)}")
-                subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", str(req)], capture_output=True, timeout=_install_limit())
-            stop = time.time() + _install_limit()
-            for p in pk:  # one at a time, so one unknown name doesn't block the rest
-                left = int(stop - time.time())
-                if left < 5:
-                    break
-                subprocess.run([sys.executable, "-m", "pip", "install", "-q", p], capture_output=True, timeout=left)
-        except subprocess.TimeoutExpired:
-            log("Python package installation stopped at the time limit")
-        if pk:
-            log(f"installed Python packages: {', '.join(pk)}")
+                "if (length(need)) install.packages(need, lib=Sys.getenv('R_LIBS_USER'), Ncpus=4, quiet=TRUE)")
+        r = isolation.run(["Rscript", "-e", code], lib, [lib], _lib_env(lib), _install_limit(), network=True)
+        log(f"R install exit {r.returncode}" + (": " + r.stderr[-600:] if r.returncode else ""))
+        return {"requested": pk, "from": "guessed from the code", "exit": r.returncode}
+    if lang == "Python":
+        stop, pip = time.time() + _install_limit(), [sys.executable, "-m", "pip", "install", "-q", "--no-input", "--target", str(lib)]
+        req = next(iter(sorted(root.rglob("requirements*.txt"))), None)
+        if req:
+            log(f"installing {req.relative_to(root)}")
+            r = isolation.run([*pip, "-r", str(req)], lib, [lib], {}, _install_limit(), network=True)
+            log(f"pip exit {r.returncode}" + (": " + r.stderr[-600:] if r.returncode else ""))
+            return {"requested": [str(req.relative_to(root))], "from": "requirements", "exit": r.returncode}
+        import importlib.util
+        back = {v: k for k, v in PY_MAP.items()}
+        need = [p for p in py_packages(root) if not importlib.util.find_spec(back.get(p, p))]
+        failed = []
+        for p in need:  # one at a time, so one unknown name doesn't block the rest
+            left = int(stop - time.time())
+            if left < 5 or isolation.run([*pip, p], lib, [lib], {}, left, network=True).returncode != 0:
+                failed.append(p)
+        if need:
+            log(f"Python packages requested: {', '.join(need)}" + (f"; not installed: {', '.join(failed)}" if failed else ""))
+        return {"requested": need, "from": "guessed from the code", "failed": failed, "exit": 1 if failed else 0}
+    return {"requested": []}
+
+
+def _lib_env(lib: Path) -> dict:
+    return {"R_LIBS_USER": f"{lib}", "R_LIBS": os.pathsep.join(x for x in (str(lib), os.environ.get("R_LIBS_USER"), os.environ.get("R_LIBS")) if x),
+            "PYTHONPATH": str(lib), "MPLBACKEND": "Agg", "PYTHONDONTWRITEBYTECODE": "1"}
 
 
 def _install_limit() -> int:
@@ -116,28 +126,69 @@ def _install_limit() -> int:
 
 
 # ------------------------------------------------------------------ path fixes
+_ARG = r"\((?:[^()\n]|\([^()\n]*\))*\)"
 PATH_FIXES = {
-    "R": [(re.compile(r"^(\s*)(setwd\s*\()", re.M), r"\1# [ReplicAudit disabled] \2")],
-    "Python": [(re.compile(r"^(\s*)(os\.chdir\s*\()", re.M), r"\1pass  # [ReplicAudit disabled] \2")],
-    "Stata": [(re.compile(r"^(\s*)(cd\s+[\"'`]?[A-Za-z]:|cd\s+[\"']?/(Users|home)/)", re.M | re.I), r"\1* [ReplicAudit disabled] \2")],
+    "R": [(re.compile(r"(?<![\w.#])setwd\s*" + _ARG), "invisible(NULL)")],
+    "Python": [(re.compile(r"(?<![\w.#])os\.chdir\s*" + _ARG), "None")],
+    "Stata": [(re.compile(r"^(\s*)(cd\s+[\"'`]?[A-Za-z]:|cd\s+[\"']?/(Users|home)/)", re.M | re.I), r"\1* \2")],
 }
 
 
-def neutralise_paths(lang: str, root: Path, log) -> list[str]:
+def neutralise_paths(lang: str, root: Path, log) -> list[dict]:
+    """Disable calls that move to a folder on the authors' computer. Returns every changed line, before and after."""
     changed = []
     for f in _scripts(root, LANG_EXT.get(lang, ())):
         if f.suffix == ".ipynb":
             continue
-        t = f.read_text(errors="replace")
+        t = f.read_bytes().decode("latin-1")  # every byte survives the round trip, whatever the encoding
         new = t
         for rx, rep in PATH_FIXES.get(lang, []):
             new = rx.sub(rep, new)
         if new != t:
-            f.write_text(new)
-            changed.append(str(f.relative_to(root)))
+            f.write_bytes(new.encode("latin-1"))
+            rel = str(f.relative_to(root))
+            changed += [{"file": rel, "line": i, "before": x.strip()[:200], "after": y.strip()[:200]}
+                        for i, (x, y) in enumerate(zip(t.split("\n"), new.split("\n")), 1) if x != y]
     if changed:
-        log(f"disabled hard-coded working-directory lines in: {', '.join(changed)}")
+        log("disabled hard-coded working-directory calls in: " + ", ".join(sorted({c["file"] for c in changed})))
     return changed
+
+
+# ------------------------------------------------------------------ randomness and failures
+_RNG = {"R": (r"\b(?:rnorm|runif|rbinom|rpois|rexp|sample|sample_n|slice_sample|boot|createDataPartition|randomForest|ranger)\s*\(", r"\bset\.seed\s*\(|\bseed\s*="),
+        "Python": (r"\b(?:np\.random\.|numpy\.random\.|random\.|default_rng\(\)|\.sample\(|train_test_split\(|RandomForest)", r"\bseed\s*\(|random_state\s*=|default_rng\(\s*\d"),
+        "Stata": (r"\b(?:runiform|rnormal|bootstrap|bsample|permute)\b", r"\bset\s+seed\b|\bseed\(")}
+
+
+def randomness(lang: str, root: Path) -> dict:
+    uses, seeds = [], []
+    rx = _RNG.get(lang)
+    for f in _scripts(root, LANG_EXT.get(lang, ())) if rx else []:
+        t = f.read_text(errors="replace")
+        if re.search(rx[0], t):
+            uses.append(str(f.relative_to(root)))
+        if re.search(rx[1], t):
+            seeds.append(str(f.relative_to(root)))
+    return {"uses_random_numbers": uses, "sets_seed": seeds, "unseeded": bool(uses) and not seeds}
+
+
+_FAIL = [("missing_data", r"Could not resolve host|name resolution|cannot open URL|URLError|ConnectionError|Network is unreachable|Failed to connect",
+          "The code tries to download something. Submitted code runs without network access, so the file has to be in the package."),
+         ("missing_dependency", r"there is no package called ['\u2018]?([\w.]+)|No module named ['\"]?([\w.]+)|could not find function \"([\w.]+)\"|cannot open shared object file",
+          "The code needs software that is not installed: {}."),
+         ("missing_data", r"cannot open file ['\u2018]([^'\u2019]+)|No such file or directory: ['\"]([^'\"]+)|FileNotFoundError|does not exist in current working directory|No such file or directory",
+          "The code looks for a file that is not in the package: {}."),
+         ("execution_failed", r"cannot allocate vector|MemoryError|Killed", "The code ran out of memory.")]
+
+
+def why_failed(stderr: str) -> tuple[str, str]:
+    for kind, rx, text in _FAIL:
+        m = re.search(rx, stderr or "")
+        if m:
+            name = next((g for g in m.groups() if g), None) if m.groups() else None
+            return kind, text.format(name or "see the error message")
+    tail = [x for x in (stderr or "").strip().splitlines() if x.strip()]
+    return "execution_failed", "The code stopped with an error" + (": " + tail[-1].strip()[:200] if tail else ".")
 
 
 # ------------------------------------------------------------------ run
@@ -158,11 +209,13 @@ def _cmd(lang, script: Path):
 
 
 def snapshot(root: Path) -> dict:
-    return {str(p): p.stat().st_mtime for p in root.rglob("*") if p.is_file()}
+    return {str(p): p.stat().st_mtime for p in root.rglob("*") if p.is_file() and not p.is_symlink()}
 
 
-def run_package(root: Path, out_dir: Path, timeout: int = 3 * 3600) -> dict:
-    root, out_dir = Path(root), Path(out_dir)
+def run_package(root: Path, out_dir: Path, timeout: int = 3 * 3600, do_install: bool = True) -> dict:
+    root, out_dir = Path(root).resolve(), Path(out_dir)
+    lib = root.parent / "lib"
+    lib.mkdir(exist_ok=True)
     out_dir.mkdir(parents=True, exist_ok=True)
     lines = []
 
@@ -171,28 +224,35 @@ def run_package(root: Path, out_dir: Path, timeout: int = 3 * 3600) -> dict:
         print("[authors-code]", m, flush=True)
 
     info = detect(root)
-    res = {"language": info["language"], "scripts_found": info["all"], "ran": [], "changed_files": [], "outputs": []}
+    others = {k: v for k, v in info["all"].items() if k != info["language"]}
+    res = {"language": info["language"], "scripts_found": info["all"], "ran": [], "changed_files": [], "changes": [], "outputs": [],
+           "not_run": others, "isolation": isolation.level(), "network": False, "randomness": {}, "installed": {}, "run_status": None, "reason": None}
     lang = info["language"]
     if not lang:
         log("no R, Python or Stata scripts found")
-        res["status"] = "no code"
+        res.update(status="no code", run_status="insufficient", reason="The package has no R, Python or Stata scripts.")
         (out_dir / "run_log.txt").write_text("\n".join(lines))
         return res
     log(f"language: {lang}; running: {', '.join(str(s.relative_to(root)) for s in info['scripts'])}")
     if lang == "Stata" and not _cmd("Stata", info["scripts"][0]):
         log("Stata is not installed on this server; the analysis will be translated to Python by the AI stage")
-        res["status"] = "needs translation"
+        res.update(status="needs translation", run_status="missing_dependency", reason="The code is Stata, which needs a licence this server does not have.")
         (out_dir / "run_log.txt").write_text("\n".join(lines))
         return res
     if lang in ("Julia", "MATLAB"):
-        res["status"] = "unsupported language"
+        res.update(status="unsupported language", run_status="missing_dependency", reason=f"{lang} code cannot be run here.")
         log(f"{lang} is not supported yet")
         (out_dir / "run_log.txt").write_text("\n".join(lines))
         return res
 
-    res["changed_files"] = neutralise_paths(lang, root, log)
+    if others:
+        log("not run (other languages): " + ", ".join(f"{len(v)} {k}" for k, v in others.items()))
+    res["changes"] = neutralise_paths(lang, root, log)
+    res["changed_files"] = sorted({c["file"] for c in res["changes"]})
+    res["randomness"] = randomness(lang, root)
     t_end = time.time() + timeout  # one budget for installing packages and running every script
-    install(lang, root, info["scripts"], log)
+    if do_install:
+        res["installed"] = install(lang, root, info["scripts"], log, lib)
     before = snapshot(root)
     ok_all = True
     for s in info["scripts"]:
@@ -205,15 +265,10 @@ def run_package(root: Path, out_dir: Path, timeout: int = 3 * 3600) -> dict:
             log(f"{s.relative_to(root)}: skipped, the time limit was reached")
             continue
         t0 = time.time()
-        try:
-            p = subprocess.run(cmd, cwd=s.parent, capture_output=True, text=True, timeout=left,
-                               env={k: v for k, v in os.environ.items() if not k.upper().endswith(("_KEY", "_TOKEN", "_SECRET"))})
-            code, so, se = p.returncode, p.stdout, p.stderr
-        except subprocess.TimeoutExpired as e:
+        r = isolation.run(cmd, s.parent, [root], _lib_env(lib), left)
+        code, so, se = r.returncode, r.stdout, r.stderr
+        if r.timed_out:
             res["time_limit_reached"] = True
-            code, so, se = "timeout", e.stdout or "", e.stderr or ""
-            so = so.decode() if isinstance(so, bytes) else so
-            se = se.decode() if isinstance(se, bytes) else se
         rel = str(s.relative_to(root))
         name = re.sub(r"[^\w.-]+", "_", rel)
         (out_dir / f"{name}.stdout.txt").write_text(so or "")
@@ -223,6 +278,9 @@ def run_package(root: Path, out_dir: Path, timeout: int = 3 * 3600) -> dict:
         log(f"{rel}: exit {code} after {time.time() - t0:.0f}s")
         if code != 0:
             ok_all = False
+            if res["run_status"] is None:
+                res["run_status"], res["reason"] = ("execution_failed", "The code was stopped at the time limit.") if code == "timeout" else why_failed(se)
+                res["reason"] += f" (script {rel})"
             log("error tail: " + (se or "")[-800:].replace("\n", " | "))
     after = snapshot(root)
     for f, m in after.items():
@@ -235,5 +293,7 @@ def run_package(root: Path, out_dir: Path, timeout: int = 3 * 3600) -> dict:
             res["outputs"].append(rel)
     log(f"{len(res['outputs'])} text output files written by the code")
     res["status"] = "ran" if ok_all else "ran with errors"
+    # A: nothing touched. B: only paths or software were changed. Never C, because the analysis itself is never edited.
+    res["execution"] = "B" if res["changes"] or (res["installed"] or {}).get("requested") else "A"
     (out_dir / "run_log.txt").write_text("\n".join(lines))
     return res

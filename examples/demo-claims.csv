@@ -1,0 +1,10 @@
+id,description,b,se,n,main,outcome,variable,specification,coefficient_type,page
+T1c1,"Table 1 col 1: Training, on maize yield",0.248***,0.036,"1,176",yes,yield_t,trained,yield_t ~ trained + rain,,7
+T1c1r2,"Table 1 col 1: Rainfall, on maize yield",0.106***,0.018,"1,200",,yield_t,rain,yield_t ~ trained + rain,,7
+T2c1,"Table 2 col 1: Training, on log income",0.082***,0.031,"1,176",,log(income),trained,,,9
+T2c1r2,"Table 2 col 1: Rainfall, on log income",-0.007,0.026,"1,176",,log(income),rain,,,9
+T2c1r3,"Table 2 col 1: Log land, on log income",0.364***,0.031,"1,176",,log(income),log(land),,,9
+T2c2,"Table 2 col 2: Training, on adoption (odds ratio)",1.86***,0.22,"1,200",,adopted,trained,,odds ratio,9
+T3c1,"Table 3 col 1: Training, on maize yield, by group",0.289***,0.051,,,yield_t,trained,,,11
+T3c1r2,"Table 3 col 1: Training x women",-0.091,0.073,,,,,,,11
+T4c1,"Table 4 col 1: Schooling",0.031**,0.012,"1,150",,,,,,12

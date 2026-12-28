@@ -18,6 +18,10 @@ permissions:
   actions: write
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   collect:
     runs-on: ubuntu-latest
@@ -33,10 +37,13 @@ jobs:
                     "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=replicaudit-intake" | jq -r .value; }
           end=$(( $(date +%s) + ${LOOP_SECONDS:-270} ))
           while :; do
+            # Back-pressure: requests stay in the intake queue while MAX_RUNNING audits are active.
+            busy=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/audit.yml/runs?per_page=50" -q '[.workflow_runs[] | select(.status!="completed")] | length' || echo 0)
+            free=$(( ${MAX_RUNNING:-5} - busy ))
             tok=$(token) || { sleep 20; continue; }
             if curl -fsS -H "Authorization: Bearer $tok" "$API/api/pending" > pending.json; then
-              n=$(jq length pending.json)
-              for i in $(seq 0 $((n - 1))); do
+              n=$(jq length pending.json); [ "$n" -gt "$free" ] && n=$free
+              for ((i = 0; i < n; i++)); do
                 id=$(jq -r ".[$i].id" pending.json)
                 jq -r ".[$i].title" pending.json > title.txt
                 jq -r ".[$i].body" pending.json > body.md

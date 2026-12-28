@@ -1,0 +1,39 @@
+
+Call:
+lm(formula = score ~ tutoring + age + factor(school), data = d)
+
+Residuals:
+     Min       1Q   Median       3Q      Max 
+-1.95021 -0.70208  0.07511  0.66827  2.58166 
+
+Coefficients:
+                 Estimate Std. Error t value Pr(>|t|)    
+(Intercept)       7.77927    0.25693  30.278  < 2e-16 ***
+tutoring          0.42861    0.05660   7.572 5.90e-13 ***
+age              -0.47023    0.05666  -8.299 5.11e-15 ***
+factor(school)2   0.12272    0.35679   0.344 0.731138    
+factor(school)3   0.33419    0.32144   1.040 0.299441    
+factor(school)4   0.20167    0.35130   0.574 0.566406    
+factor(school)5   1.02045    0.37978   2.687 0.007659 ** 
+factor(school)6   1.01029    0.35131   2.876 0.004353 ** 
+factor(school)7   0.46058    0.33432   1.378 0.169458    
+factor(school)8   0.94377    0.40766   2.315 0.021362 *  
+factor(school)9   0.66314    0.34150   1.942 0.053198 .  
+factor(school)10  0.73911    0.35171   2.101 0.036529 *  
+factor(school)11  0.83233    0.35721   2.330 0.020542 *  
+factor(school)12  0.67052    0.35788   1.874 0.062069 .  
+factor(school)13  0.62293    0.33411   1.864 0.063352 .  
+factor(school)14  0.89127    0.33404   2.668 0.008090 ** 
+factor(school)15  1.39680    0.35718   3.911 0.000117 ***
+factor(school)16  1.56042    0.41837   3.730 0.000234 ***
+factor(school)17  1.08882    0.35761   3.045 0.002560 ** 
+factor(school)18  1.49743    0.37985   3.942 0.000103 ***
+factor(school)19  1.42233    0.35106   4.052 6.66e-05 ***
+factor(school)20  1.29607    0.37320   3.473 0.000600 ***
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 0.9261 on 269 degrees of freedom
+Multiple R-squared:  0.4394,	Adjusted R-squared:  0.3956 
+F-statistic: 10.04 on 21 and 269 DF,  p-value: < 2.2e-16
+

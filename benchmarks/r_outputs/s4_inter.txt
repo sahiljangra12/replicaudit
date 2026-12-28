@@ -1,0 +1,21 @@
+
+Call:
+lm(formula = price ~ tax + income + tax:income, data = d)
+
+Residuals:
+    Min      1Q  Median      3Q     Max 
+-2.6973 -0.6181 -0.0223  0.6577  3.1683 
+
+Coefficients:
+            Estimate Std. Error t value Pr(>|t|)    
+(Intercept)  8.55650    0.05561 153.855  < 2e-16 ***
+tax         -0.46414    0.05627  -8.249 4.07e-15 ***
+income      -0.27973    0.05445  -5.138 4.82e-07 ***
+tax:income  -0.04701    0.05954  -0.790     0.43    
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 1.001 on 324 degrees of freedom
+Multiple R-squared:  0.2261,	Adjusted R-squared:  0.219 
+F-statistic: 31.56 on 3 and 324 DF,  p-value: < 2.2e-16
+

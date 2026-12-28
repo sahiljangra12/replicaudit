@@ -1,0 +1,21 @@
+
+Call:
+glm(formula = adopted ~ rainfall + slope, family = binomial, 
+    data = d)
+
+Coefficients:
+            Estimate Std. Error z value Pr(>|z|)    
+(Intercept)  0.10052    0.12955   0.776 0.437775    
+rainfall    -0.46263    0.13510  -3.424 0.000616 ***
+slope        0.09436    0.12681   0.744 0.456813    
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+(Dispersion parameter for binomial family taken to be 1)
+
+    Null deviance: 351.55  on 253  degrees of freedom
+Residual deviance: 338.27  on 251  degrees of freedom
+AIC: 344.27
+
+Number of Fisher Scoring iterations: 4
+

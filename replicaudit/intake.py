@@ -6,6 +6,7 @@ the paper PDF are downloaded to a temporary folder and never committed (licences
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import tempfile
@@ -13,7 +14,7 @@ import time
 import unicodedata
 from pathlib import Path
 
-from .fetch import FetchError, fetch_file, fetch_package, sha256_file
+from .fetch import FetchError, _now, fetch_file, fetch_package, sha256_file
 
 FIELDS = {
     "Paper title": "title",
@@ -27,6 +28,7 @@ FIELDS = {
     "Field": "field",
     "Your relationship to the paper": "relationship",
     "Notes for the auditors": "notes",
+    "External AI processing": "external_ai",
 }
 URL_RE = re.compile(r"(?:https?|upload)://[^\s)<>\]]+")
 
@@ -169,7 +171,7 @@ def fetch_materials(body: str, root: Path, materials: Path, issue: int | None = 
         if link:
             try:
                 f = fetch_file(link, tmp / "paper")
-                record["paper"] = {"source": link, "sha256": sha256_file(f), "bytes": f.stat().st_size}
+                record["paper"] = {"source": link, "sha256": sha256_file(f), "bytes": f.stat().st_size, "retrieved": _now()}
                 texts.append("===== PAPER =====\n" + read_paper(f))
                 state["pdfs"].append(str(f))
             except Exception as e:
@@ -224,7 +226,9 @@ def fetch_materials(body: str, root: Path, materials: Path, issue: int | None = 
 
 def audit_materials(materials: Path, backend, **audit_opts) -> Path:
     """Step 2 (no access to the private uploads): run the audit on what step 1 downloaded."""
+    from . import provenance
     from .pipeline import Audit
+    from .privacy import is_private, prepare_for_publication
     from .report import build_report
 
     materials = Path(materials)
@@ -232,19 +236,29 @@ def audit_materials(materials: Path, backend, **audit_opts) -> Path:
     adir = Path(state["adir"])
     if not state.get("ok"):
         return adir
+    sj = adir / "submission.json"
+    rec = json.loads(sj.read_text())
+    private = is_private(rec)
+    withheld = None
+    if backend and backend.external and private and str(rec.get("external_ai") or "").lower() not in ("yes", "allowed") \
+            and os.environ.get("REPLICAUDIT_ALLOW_EXTERNAL_AI") != "1":
+        withheld = f"{backend.name} was not used: the files were uploaded privately and the requester did not allow an outside AI service."
+        backend = None
     try:
         audit = Audit(backend, materials / "package", adir, paper=state.get("paper_txt"), claims=state.get("claims"),
                       pdfs=state.get("pdfs"), **audit_opts)
         audit.state["title"] = state["title"]
+        audit.state["ai_withheld"] = withheld
         st = audit.run()
         build_report(adir)
-        sj = adir / "submission.json"
-        rec = json.loads(sj.read_text())
         if st.get("problem"):
             rec["status"], rec["error"] = "needs estimates", st["problem"]
+        rec["methodology_version"], rec["audit_id"] = st["methodology_version"], st["audit_id"]
         sj.write_text(json.dumps(rec, indent=2, ensure_ascii=False))
-    finally:
-        shutil.rmtree(adir / "work", ignore_errors=True)  # derived data never committed
+    finally:  # whatever happened, nothing private stays in the folder that is published
+        prepare_for_publication(adir, private)
+        if (adir / "audit.json").exists():
+            provenance.write(adir, json.loads((adir / "audit.json").read_text()), rec)
     return adir
 
 

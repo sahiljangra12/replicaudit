@@ -1,0 +1,19 @@
+
+Call:
+lm(formula = crop_yield ~ rainfall, data = d)
+
+Residuals:
+    Min      1Q  Median      3Q     Max 
+-3.1736 -0.6729  0.0152  0.8072  2.9432 
+
+Coefficients:
+            Estimate Std. Error t value Pr(>|t|)    
+(Intercept)  8.51644    0.06976 122.077  < 2e-16 ***
+rainfall    -0.43640    0.06979  -6.253 1.71e-09 ***
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 1.112 on 252 degrees of freedom
+Multiple R-squared:  0.1343,	Adjusted R-squared:  0.1309 
+F-statistic:  39.1 on 1 and 252 DF,  p-value: 1.71e-09
+

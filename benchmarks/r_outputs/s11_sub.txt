@@ -1,0 +1,21 @@
+
+Call:
+lm(formula = mortality ~ pm25 + humidity, data = d, subset = city <= 
+    10)
+
+Residuals:
+    Min      1Q  Median      3Q     Max 
+-2.5851 -0.5931  0.0157  0.5584  3.3221 
+
+Coefficients:
+            Estimate Std. Error t value Pr(>|t|)    
+(Intercept)  8.27759    0.05965 138.761  < 2e-16 ***
+pm25         0.36226    0.06510   5.565 5.92e-08 ***
+humidity    -0.38919    0.05604  -6.945 2.45e-11 ***
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 1.023 on 293 degrees of freedom
+Multiple R-squared:  0.2131,	Adjusted R-squared:  0.2077 
+F-statistic: 39.68 on 2 and 293 DF,  p-value: 5.632e-16
+

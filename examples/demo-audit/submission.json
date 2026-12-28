@@ -1,0 +1,10 @@
+{
+  "slug": "demo-audit",
+  "status": "demo",
+  "title": "Farmer training and maize yields: a simulated example",
+  "authors": "No real authors",
+  "journal_year": "Demonstration, 2026",
+  "package": {
+    "source": "examples/demo-package"
+  }
+}

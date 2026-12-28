@@ -1,14 +1,5 @@
-from replicaudit.compare import robustness_summary, target_literals, verdict
+from replicaudit.compare import robustness_summary, script_problem, target_literals
 from replicaudit.sandbox import extract_code
-
-
-def test_exact_and_rounding():
-    assert verdict("-.042", ".011", -0.04213, 0.01104, 1200, 1200)["verdict"] == "exact"
-    assert verdict("-.042", ".011", -0.04213, 0.01104, 1200, 1250)["verdict"] == "close"  # N differs
-    assert verdict("-.042", ".011", -0.0435, 0.011)["verdict"] == "close"
-    assert verdict("-.042", ".011", -0.090, 0.011)["verdict"] == "same_sign"
-    assert verdict("-.042", ".011", 0.010, 0.009)["verdict"] == "different"
-    assert verdict("-.042", ".011", None, None)["verdict"] == "failed"
 
 
 def test_hardcode_guard():
@@ -22,9 +13,16 @@ def test_extract_code():
     assert extract_code("no code here") is None
 
 
-def test_robustness_summary():
-    s = robustness_summary(-1.0, [{"b": -1, "p": 0.01}, {"b": 0.5, "p": 0.3}, {"error": "x"}])
-    assert s["n"] == 2 and s["n_failed"] == 1 and s["share_same_sign_sig05"] == 0.5 and s["fragile"]
+def test_robustness_summary_has_no_pass_mark():
+    s = robustness_summary(-1.0, [{"b": -1, "p": 0.01}, {"b": 0.5, "p": 0.3, "changes_estimand": True}, {"b": -2}, {"error": "x"}])
+    assert (s["n"], s["n_failed"], s["n_same_sign"], s["n_with_p"], s["n_p_below_05"], s["n_comparable"]) == (3, 1, 2, 2, 1, 2)
+    assert "fragile" not in s
+
+
+def test_scripts_may_not_contain_or_read_the_answer():
+    assert script_problem("b = -0.042", "-.042")
+    assert script_problem("t = open('results/table1.log').read()", "-.042")
+    assert script_problem("d = pd.read_csv('d.csv')", "-.042") is None
 
 
 def test_issue_form_parsing():
@@ -41,8 +39,8 @@ def test_issue_form_parsing():
 
 
 def test_claims_csv(tmp_path):
+    from replicaudit.claims import load_claims
     from replicaudit.intake import claims_from_csv_text
-    from replicaudit.pipeline import load_claims
     p = claims_from_csv_text("```csv\nT1,\"x\",-.01,.002,10,true\n```", tmp_path / "c.csv")
     c = load_claims(p)
     assert c[0]["b"] == "-.01" and c[0]["main"] is True
@@ -53,15 +51,6 @@ def test_all_links():
     txt = ("https://a.org/s1.pdf\n📎 Attach s2.pdf here\n[s2.pdf](https://github.com/user-attachments/files/9/s2.pdf)\n"
            "10.5281/zenodo.123\nhttps://a.org/s1.pdf")
     assert all_links(txt) == ["https://a.org/s1.pdf", "https://github.com/user-attachments/files/9/s2.pdf", "10.5281/zenodo.123"]
-
-
-def test_match_claims_in_output(tmp_path):
-    from replicaudit.match import find_claim
-    txt = "Coefficients:\n            Estimate Std. Error t value\nx           -0.050111   0.011851  -4.228\nz            0.207886   0.011957  17.386\n"
-    assert find_claim({"b": "-.050", "se": ".012"}, {"out.txt": txt})
-    assert find_claim({"b": "0.208", "se": "(0.012)".strip("()")}, {"out.txt": txt})
-    assert not find_claim({"b": "-.061", "se": ".012"}, {"out.txt": txt})
-    assert not find_claim({"b": "-.050", "se": ".020"}, {"out.txt": txt})  # right coefficient, wrong standard error
 
 
 def test_detect_language_and_order(tmp_path):
@@ -118,3 +107,12 @@ def test_github_clone_command_with_branch(monkeypatch, tmp_path):
     fetch.fetch_package("https://github.com/o/r/tree/dev/sub", tmp_path / "package")
     assert seen["cmd"][:6] == ["git", "clone", "--branch", "dev", "--depth", "1"]
     assert (tmp_path / "package" / "a.R").exists()
+
+
+def test_planned_features_are_off(monkeypatch):
+    from replicaudit.features import FLAGS, allowed, enabled
+    assert not any(enabled(f) for f in FLAGS)
+    monkeypatch.setenv("REPLICAUDIT_FEATURE_BILLING", "1")
+    monkeypatch.setenv("REPLICAUDIT_FEATURE_PRIVATE_REVIEW", "1")
+    assert not enabled("billing") and not enabled("private_review")
+    assert allowed("reviewer", "decide_claim") and not allowed("researcher", "publish") and not allowed("nobody", "publish")
