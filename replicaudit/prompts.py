@@ -7,7 +7,7 @@ VERSION = "3"
 
 
 PRELUDE = '''# --- Setup written by ReplicAudit, the same for every script ---
-import json, os
+import json, os, re
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -47,6 +47,34 @@ def save(df):
         raise TypeError(f"save() needs the DataFrame, not a {type(df).__name__}. Fit no model in this script.")
     df.to_parquet(WORK_DIR / "analysis.parquet")
     print("RESULT_JSON: " + json.dumps({"rows": int(len(df)), "cols": int(df.shape[1])}))
+
+
+def fit(formula, data, kind="ols", se=None, fe=None, weights=None):
+    """Fit a regression. Rows with a missing value in any column of the model are dropped, as Stata and R do.
+    kind: ols, logit, probit or poisson. se: None, "robust" or "cluster:column". fe: list of fixed-effect columns."""
+    fe = [fe] if isinstance(fe, str) else list(fe or [])
+    if se not in (None, "robust") and not str(se).startswith("cluster:"):
+        raise ValueError('se must be None, "robust" or "cluster:column"')
+    group = se.split(":", 1)[1].strip() if se and se != "robust" else None
+    extra = fe + [x for x in (group, weights) if x]
+    names = set(re.findall(r"[A-Za-z_.][\\w.]*", formula)) | set(extra)
+    unknown = [x for x in extra if x not in data.columns]
+    if unknown:
+        raise KeyError(f"no column named {', '.join(unknown)}")
+    d = data.dropna(subset=[c for c in data.columns if c in names]).reset_index(drop=True)
+    if kind not in ("ols", "logit", "probit", "poisson"):
+        raise ValueError(f"fit() cannot do {kind}")
+    if fe:
+        if kind not in ("ols", "poisson"):
+            raise ValueError(f"fit() cannot do {kind} with fixed effects")
+        v = {"CRV1": group} if group else "HC1" if se else "iid"
+        kw = {"weights": weights} if weights else {}
+        return (pf.feols if kind == "ols" else pf.fepois)(f"{formula} | {' + '.join(fe)}", data=d, vcov=v, **kw)
+    if weights and kind != "ols":
+        raise ValueError(f"fit() cannot do {kind} with weights")
+    m = smf.wls(formula, d, weights=d[weights]) if weights else getattr(smf, kind)(formula, d)
+    kw = {"cov_type": "cluster", "cov_kwds": {"groups": d[group]}} if group else {"cov_type": "HC1"} if se else {}
+    return m.fit(**kw) if kind == "ols" else m.fit(disp=0, **kw)
 
 
 def report(model, term, outcome=None, estimator=None, notes=()):
@@ -105,9 +133,8 @@ Ready to use:
 - read("file name") returns a data file of the package as a DataFrame. Data files: {files}
 - save(df) saves the finished dataset. Your script must end with it.
 - Stata `merge m:1 id using b`:  df = a.merge(b, on="id", how="outer"); with `keep(match)`: how="inner"
-- Stata `gen lw = ln(w)`:  df["lw"] = np.log(df["w"]);  Stata `drop if x < 5`:  df = df[~(df["x"] < 5)]
 
-Only build the data. Do not fit any model in this script: another script does that.
+Do only what the authors' code does to the data: no step of your own. Do not fit any model in this script: another script does that.
 
 CLAIMS TO SUPPORT:
 {claims}
@@ -117,17 +144,15 @@ CLAIMS TO SUPPORT:
 </package>
 {feedback}"""
 
-RECIPES = """How common commands are written here (y, x, z, id, year stand for the real column names):
-- Stata `reg y x z` or R `lm(y ~ x + z)`:  m = smf.ols("y ~ x + z", data=d).fit()
-- Stata `reg ..., robust`:  .fit(cov_type="HC1")
-- Stata `reg ..., vce(cluster id)`:  .fit(cov_type="cluster", cov_kwds={"groups": d["id"]})
-- Stata `logit y x` or R `glm(y ~ x, family = binomial)`:  m = smf.logit("y ~ x", data=d).fit(disp=0)
-- Stata `poisson y x`:  m = smf.poisson("y ~ x", data=d).fit(disp=0)
-- Fixed effects, as in Stata `reghdfe y x, absorb(id year) vce(cluster id)` or R `feols(y ~ x | id + year)`:
-  m = pf.feols("y ~ x | id + year", data=d, vcov={"CRV1": "id"})
-- Stata `gen lw = ln(w)`:  df["lw"] = np.log(df["w"]);  Stata `drop if x < 5`:  df = df[~(df["x"] < 5)]
-- An interaction is x:z, a square is I(x**2), a log is log(x). The coefficient has the same name as in the formula.
-- Drop rows with a missing value in any column of the model first: d = df.dropna(subset=["y", "x", "z"])"""
+RECIPES = """- fit(...) runs the regression and drops rows with missing values by itself. Write the formula with the real names:
+    Stata `reg y x z` or R `lm(y ~ x + z)`                ->  m = fit("y ~ x + z", df)
+    Stata `reg y x z, robust`                             ->  m = fit("y ~ x + z", df, se="robust")
+    Stata `reg y x z, vce(cluster id)`                    ->  m = fit("y ~ x + z", df, se="cluster:id")
+    Stata `logit y x z` or R `glm(..., binomial)`         ->  m = fit("y ~ x + z", df, kind="logit")   (also probit, poisson)
+    Stata `reghdfe y x z, absorb(a b) vce(cluster id)`
+    or R `feols(y ~ x + z | a + b, cluster = ~id)`        ->  m = fit("y ~ x + z", df, fe=["a", "b"], se="cluster:id")
+  Weights: weights="column". For any other estimator use statsmodels or pyfixest directly.
+- In a formula: log(x), I(x**2), x:z for an interaction. The coefficient is named as in the formula."""
 
 REBUILD = """Write a script that estimates this one claim.
 
@@ -135,15 +160,15 @@ CLAIM {cid}: {description}
 The reported value is withheld from you on purpose. Follow the authors' specification; do not search for a value.
 
 Ready to use:
-- df is the dataset described below, already loaded. Do not read any file. {origin}
-- report(m, "coefficient name", outcome="...", estimator="...", notes=["..."]) prints the result of a fitted model m
-  (statsmodels or pyfixest). Your script must end with it. In notes, list each decision: missing values,
-  weights, standard errors, fixed effects.
-
+- df is the dataset described below, already loaded. {origin}
 {recipes}
+- report(m, "coefficient name", outcome="...", estimator="...", notes=["..."]) prints the result. Your script must end
+  with it. In notes, list each decision: missing values, weights, standard errors, fixed effects.
 
-Find the authors' command for this claim, apply every data step before it (new variables, dropped rows, sample
-conditions), then run that command with all its controls and its kind of standard errors.
+Steps:
+1. Find the one command in the authors' code that estimates this claim: same outcome, and the claim's variable in it.
+2. Repeat the data steps before it that change its variables or its rows. Add no step of your own.
+3. Fit that command with every control it has and its kind of standard errors, and report the claim's coefficient.
 
 DATASET df:
 {frame}
@@ -162,11 +187,13 @@ ROBUST = """This script estimates claim {cid} ({description}):
 
 Write {k} variants that a careful referee would ask for: different but defensible choices for controls, sample,
 fixed effects, clustering, outcome measurement or outliers, and checks for measurement problems in the data.
-Each is a full script that starts from df (already loaded) and ends with report(...) for the same coefficient.
+Each is a full script that starts from df (already loaded, as the script above does), repeats its data steps, and ends
+with report(...) for the same coefficient, "{term}". Each must fit a model that differs from the script and from the others.
 Keep every control, fixed effect and sample rule of the script, except the one thing the variant changes.
 Never use the outcome, or a variable made from it, as a control.
 Choose checks for the assumption they test, not for the answer they might give. All of them will be reported.
 
+Ready to use:
 {recipes}
 
 Reply with {k} separate ```python blocks. Each block starts with these four comment lines:

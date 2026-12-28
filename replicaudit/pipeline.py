@@ -160,7 +160,7 @@ class Audit:
         pkg = self.tmp / "package"
         if not pkg.exists():
             shutil.copytree(self.package_dir, pkg, symlinks=True)
-            for f in self.data_files:  # for the data step: the same files, also where a model tends to look for them
+            for f in self.data_files:  # the same files, also where a model tends to look for them
                 link = self.work / Path(f).name
                 if not os.path.lexists(link):
                     link.symlink_to(pkg / f)
@@ -447,10 +447,6 @@ class Audit:
             new = created_variables(self.code_text, re.findall(r"^- (.+?) \(", self.frame_md, re.M))[:25]
             self.missing = "" if not new else ("\nNOT IN df YET. The authors' code creates these; create the ones the claim needs, first:\n" +
                                                "\n".join(f"- {n}   made by:  {line}" for n, line in new) + "\n")
-            for f in self.data_files if self.state["prep"]["source"] == "model" else []:  # reconstructions start from the prepared data, not from the raw files
-                link = self.work / Path(f).name
-                if link.is_symlink():
-                    link.unlink()
         _log(f"prep {'ok' if ok else 'FAILED'} after {len(attempts)} attempt(s)")
         return ok
 
@@ -481,9 +477,14 @@ class Audit:
     def robust(self, c):
         cid = c["id"]
         key = f"robust/{cid}"
+        if c["reconstruction"]["verdict"] != "reconstruction_only":
+            c["robustness"] = {"error": "not run: the reconstruction does not arrive at the reported numbers, so variants of it would say nothing about the paper"}
+            return
+        term = c["reconstruction"]["stated_model"].get("term")
+        seen = [tuple(c["reconstruction"]["values"].get(k) for k in ("b", "se", "n"))]
         try:
             answer = self.backend.complete(key, prompts.SYSTEM, prompts.ROBUST.format(
-                cid=cid, description=blind_description(c), script=c["code"], k=self.n_robust,
+                cid=cid, description=blind_description(c), script=c["code"], k=self.n_robust, term=term,
                 frame=self.frame_md, recipes=prompts.RECIPES))
             variants = parse_variants(answer)[:self.n_robust]
         except MissingFixture:
@@ -510,7 +511,13 @@ class Audit:
             r = self._run_script(script)
             row = {"name": _no_numbers(v.get("name")), "why": _no_numbers(v.get("why")), "assumption": _no_numbers(v.get("assumption")),
                    "changes_estimand": bool(v.get("changes_estimand")), "origin": "exploratory", "script": script.name}
-            if r.ok:
+            this = tuple(_num(r.result.get(k)) for k in ("b", "se", "n")) if r.ok else None
+            if r.ok and term and r.result.get("term") != term:
+                row["error"] = f"left out: it reports the coefficient {r.result.get('term')}, not {term}"
+            elif r.ok and None not in this[:2] and any(_same(this, x) for x in seen):
+                row["error"] = "left out: it fits the same model as the main script or as an earlier variant"
+            elif r.ok:
+                seen.append(this)
                 row.update({k: _num(r.result.get(k)) for k in ("b", "se", "p")}, n=r.result.get("n"))
             else:
                 row["error"] = r.error[-1500:]
@@ -585,6 +592,10 @@ def _printed_numbers(s) -> set:
         t = t.replace(",", "").rstrip(".") if not re.search(r"\.\d", t) else t.replace(",", "")
         out.add(t[1:] if t.startswith("0.") else t)
     return out
+
+
+def _same(a, b) -> bool:
+    return all(x is not None and y is not None and abs(x - y) <= 1e-9 * max(abs(x), abs(y), 1e-9) for x, y in zip(a, b))
 
 
 def _num(x):

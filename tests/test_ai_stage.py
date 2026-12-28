@@ -18,6 +18,7 @@ PREP = 'd = pd.read_csv(os.path.join(os.environ["WORK_DIR"], "people.csv")).merg
 
 class Scripted(Backend):
     model = "scripted"
+    variant = None
 
     def __init__(self, good, first=None):
         self.good, self.first, self.seen = good, first, []
@@ -27,7 +28,7 @@ class Scripted(Backend):
         if key.startswith("prep"):
             return f"```python\n{PREP}\n```"
         if key.startswith("robust"):
-            return f"```python\n# name: same model\n# why: a check\n# changes_estimand: false\n{self.good}\n```\ntext\n```python\n# name: broken\nreport(m, 'x')\n```"
+            return f"```python\n# name: same model\n# why: a check\n# changes_estimand: false\n{self.variant or self.good}\n```\n```python\n# name: other coefficient\n{self.good}\nreport(m, 'rain')\n```\ntext\n```python\n# name: broken\nreport(m, 'x')\n```"
         return f"```python\n{self.first if self.first and key.endswith('attempt1') else self.good}\n```"
 
 
@@ -37,10 +38,11 @@ def case(name):
 
 def test_one_file_package_needs_no_model_for_the_data_step():
     b = Scripted(FE, "m = smf.ols('nope ~ 1', df).fit()\nreport(m, 'x')")
+    b.variant = FE.replace("policy + rain", "policy")
     r = ai_stage.run(case("stata fixed effects"), b, 2, 300, True)
     assert not [k for k, _ in b.seen if k.startswith("prep")]
     assert r["agrees"] and not r["false_agreement"] and r["attempts"] == 2
-    assert (r["variants_ran"], r["variants_failed"]) == (1, 1)
+    assert (r["variants_ran"], r["variants_failed"]) == (1, 2)
     retry = next(u for k, u in b.seen if k == "rebuild/right/attempt2")
     assert "name 'nope' is not defined" in retry and "site-packages" not in retry
     said = " ".join(u for _, u in b.seen)
@@ -101,3 +103,35 @@ def test_a_model_is_not_a_dataset():
     b.complete = lambda k, s, u: "```python\nsave(smf.ols('wage ~ age', read('people.csv')).fit())\n```"
     r = ai_stage.run(case("stata merge"), b, 1, 300, False)
     assert not r["prep"] and "needs the DataFrame" in r["errors"][0]
+
+
+def test_repeated_variants_do_not_count():
+    r = ai_stage.run(case("stata fixed effects"), Scripted(FE), 1, 300, True)
+    assert r["agrees"] and (r["variants_ran"], r["variants_failed"]) == (0, 3)
+
+
+def test_no_variants_of_a_script_that_misses_the_paper():
+    r = ai_stage.run(case("stata fixed effects"), Scripted(FE.replace("policy + rain", "policy")), 1, 300, True)
+    assert not r["agrees"] and r["script_ran"] and r["variants_error"].startswith("not run")
+
+
+SPEC = {"r lm": 'fit("log(wage) ~ union + school + age", df)', "stata robust": 'fit("log(wage) ~ school + union + age", df, se="robust")',
+        "stata fixed effects": 'fit("crop ~ policy + rain", df, fe=["county", "year"], se="cluster:county")',
+        "stata merge": 'fit("wage ~ exporter + school + age", df, se="cluster:firm")', "r glm": 'fit("quit ~ union + age", df, kind="logit")'}
+
+
+@pytest.mark.parametrize("name", SPEC)
+def test_fit_equals_the_direct_calls(name):
+    """The helper against statsmodels and pyfixest called directly (those are checked against R in test_reference.py)."""
+    c = case(name)
+    ns = {}
+    import os
+    os.environ.setdefault("PACKAGE_DIR", "/tmp"), os.environ.setdefault("WORK_DIR", "/tmp")
+    exec(prompts.PRELUDE, ns)
+    files = [v for k, v in c[2].items() if not isinstance(v, str)]
+    ns["df"] = files[0] if len(files) == 1 else files[0].merge(files[1], on="firm")
+    m, t = eval(SPEC[name], ns), c[4]
+    get = lambda x: (x.params[c[5]], x.bse[c[5]], x.nobs) if hasattr(x, "params") else (x.coef()[c[5]], x.se()[c[5]], x._N)
+    assert get(m) == pytest.approx(get(t), rel=1e-9)
+    with pytest.raises(KeyError):
+        ns["fit"]("wage ~ age", files[0], se="cluster:nope")
