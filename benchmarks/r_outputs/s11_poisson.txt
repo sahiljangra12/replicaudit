@@ -1,0 +1,20 @@
+
+Call:
+glm(formula = visits ~ pm25 + humidity, family = poisson, data = d)
+
+Coefficients:
+            Estimate Std. Error z value Pr(>|z|)    
+(Intercept)  0.36173    0.03479  10.397  < 2e-16 ***
+pm25         0.18485    0.03572   5.176 2.27e-07 ***
+humidity    -0.02698    0.03266  -0.826    0.409    
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+(Dispersion parameter for poisson family taken to be 1)
+
+    Null deviance: 663.81  on 586  degrees of freedom
+Residual deviance: 636.33  on 584  degrees of freedom
+AIC: 1767.1
+
+Number of Fisher Scoring iterations: 5
+

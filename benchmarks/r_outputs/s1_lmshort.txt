@@ -1,0 +1,19 @@
+
+Call:
+lm(formula = wage ~ educ, data = d)
+
+Residuals:
+    Min      1Q  Median      3Q     Max 
+-2.5331 -0.7328 -0.0275  0.7301  3.6100 
+
+Coefficients:
+            Estimate Std. Error t value Pr(>|t|)    
+(Intercept)  8.52126    0.07507 113.511  < 2e-16 ***
+educ         0.55053    0.08025   6.861  7.2e-11 ***
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 1.103 on 215 degrees of freedom
+Multiple R-squared:  0.1796,	Adjusted R-squared:  0.1758 
+F-statistic: 47.07 on 1 and 215 DF,  p-value: 7.197e-11
+

@@ -1,0 +1,20 @@
+
+Call:
+lm(formula = log(bmi) ~ dose + baseline_age, data = d)
+
+Residuals:
+     Min       1Q   Median       3Q      Max 
+-0.57322 -0.07111  0.00750  0.07939  0.29550 
+
+Coefficients:
+              Estimate Std. Error t value Pr(>|t|)    
+(Intercept)   2.139342   0.004744 450.981  < 2e-16 ***
+dose          0.049088   0.004608  10.652  < 2e-16 ***
+baseline_age -0.027835   0.004951  -5.622 2.79e-08 ***
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 0.1218 on 658 degrees of freedom
+Multiple R-squared:  0.1729,	Adjusted R-squared:  0.1704 
+F-statistic: 68.77 on 2 and 658 DF,  p-value: < 2.2e-16
+

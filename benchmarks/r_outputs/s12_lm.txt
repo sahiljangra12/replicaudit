@@ -1,0 +1,20 @@
+
+Call:
+lm(formula = gdp_growth ~ trade_share + polity2, data = d)
+
+Residuals:
+     Min       1Q   Median       3Q      Max 
+-2.92272 -0.70332  0.00428  0.65098  2.97767 
+
+Coefficients:
+            Estimate Std. Error t value Pr(>|t|)    
+(Intercept)  8.56616    0.04018 213.177  < 2e-16 ***
+trade_share -0.52440    0.04111 -12.755  < 2e-16 ***
+polity2     -0.23468    0.03930  -5.972 3.94e-09 ***
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 1.003 on 621 degrees of freedom
+Multiple R-squared:  0.237,	Adjusted R-squared:  0.2346 
+F-statistic: 96.46 on 2 and 621 DF,  p-value: < 2.2e-16
+

@@ -1,0 +1,20 @@
+
+Call:
+glm(formula = employed ~ educ + tenure, family = binomial, data = d)
+
+Coefficients:
+            Estimate Std. Error z value Pr(>|z|)   
+(Intercept)  0.06127    0.13900   0.441  0.65939   
+educ         0.40344    0.15439   2.613  0.00897 **
+tenure       0.05182    0.15425   0.336  0.73690   
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+(Dispersion parameter for binomial family taken to be 1)
+
+    Null deviance: 300.78  on 216  degrees of freedom
+Residual deviance: 293.41  on 214  degrees of freedom
+AIC: 299.41
+
+Number of Fisher Scoring iterations: 4
+

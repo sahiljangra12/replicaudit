@@ -1,0 +1,21 @@
+
+Call:
+glm(formula = seizures ~ dose + baseline_age, family = poisson, 
+    data = d)
+
+Coefficients:
+             Estimate Std. Error z value Pr(>|z|)    
+(Intercept)   0.29669    0.03383   8.769  < 2e-16 ***
+dose          0.13794    0.03233   4.266 1.99e-05 ***
+baseline_age  0.02515    0.03499   0.719    0.472    
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+(Dispersion parameter for poisson family taken to be 1)
+
+    Null deviance: 792.41  on 660  degrees of freedom
+Residual deviance: 773.22  on 658  degrees of freedom
+AIC: 1969
+
+Number of Fisher Scoring iterations: 5
+

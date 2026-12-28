@@ -148,10 +148,12 @@ def _same_model(a: dict, b: dict) -> bool:
         return False
     if compare_loose(x.b, y.b) and ((x.se is None) or (y.se is None) or compare_loose(x.se, y.se)):
         mx, my = x.model, y.model
-        for f in ("outcome", "n", "formula", "model_id", "table", "column", "weights", "subset"):
+        for f in ("outcome", "n", "formula", "model_id", "table", "column", "weights", "subset", "data"):
             u, v = getattr(mx, f), getattr(my, f)
             if u and v and _plain(u) != _plain(v):
                 return False
+            if f in ("weights", "subset") and mx.reader == my.reader != "tidy table" and bool(u) != bool(v):
+                return False  # the same program prints a subset or weights when there are any
         fx, fy = estimator_family(mx.estimator), estimator_family(my.estimator)
         if fx and fy and fx != fy:
             return False

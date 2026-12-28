@@ -1,0 +1,20 @@
+
+Call:
+glm(formula = stores ~ tax + income, family = poisson, data = d)
+
+Coefficients:
+            Estimate Std. Error z value Pr(>|z|)    
+(Intercept)  0.29629    0.04833   6.131 8.73e-10 ***
+tax         -0.28889    0.04682  -6.170 6.84e-10 ***
+income      -0.01634    0.04635  -0.353    0.724    
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+(Dispersion parameter for poisson family taken to be 1)
+
+    Null deviance: 428.79  on 327  degrees of freedom
+Residual deviance: 390.85  on 325  degrees of freedom
+AIC: 978.47
+
+Number of Fisher Scoring iterations: 5
+

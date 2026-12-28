@@ -1,0 +1,20 @@
+
+Call:
+lm(formula = log(score) ~ tutoring + age, data = d)
+
+Residuals:
+     Min       1Q   Median       3Q      Max 
+-0.34957 -0.08061  0.00935  0.08562  0.27706 
+
+Coefficients:
+             Estimate Std. Error t value Pr(>|t|)    
+(Intercept)  2.137154   0.007128 299.836  < 2e-16 ***
+tutoring     0.059098   0.007077   8.350 2.89e-15 ***
+age         -0.054647   0.007160  -7.632 3.41e-13 ***
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 0.1212 on 288 degrees of freedom
+Multiple R-squared:  0.305,	Adjusted R-squared:  0.3002 
+F-statistic: 63.21 on 2 and 288 DF,  p-value: < 2.2e-16
+

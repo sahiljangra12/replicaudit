@@ -1,0 +1,20 @@
+
+Call:
+glm(formula = passed ~ tutoring + age, family = binomial, data = d)
+
+Coefficients:
+            Estimate Std. Error z value Pr(>|z|)  
+(Intercept)  0.07087    0.11906   0.595    0.552  
+tutoring     0.30067    0.12107   2.483    0.013 *
+age          0.09166    0.11968   0.766    0.444  
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+(Dispersion parameter for binomial family taken to be 1)
+
+    Null deviance: 402.83  on 290  degrees of freedom
+Residual deviance: 395.82  on 288  degrees of freedom
+AIC: 401.82
+
+Number of Fisher Scoring iterations: 4
+

@@ -1,0 +1,20 @@
+
+Call:
+glm(formula = jobs ~ educ + tenure, family = poisson, data = d)
+
+Coefficients:
+            Estimate Std. Error z value Pr(>|z|)    
+(Intercept)  0.24007    0.06078   3.950 7.81e-05 ***
+educ         0.18757    0.06381   2.939  0.00329 ** 
+tenure      -0.06356    0.06695  -0.949  0.34244    
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+(Dispersion parameter for poisson family taken to be 1)
+
+    Null deviance: 228.92  on 216  degrees of freedom
+Residual deviance: 219.51  on 214  degrees of freedom
+AIC: 611.78
+
+Number of Fisher Scoring iterations: 5
+

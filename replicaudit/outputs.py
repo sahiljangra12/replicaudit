@@ -39,6 +39,7 @@ class Model:
     cluster: str | None = None
     weights: str | None = None
     subset: str | None = None
+    data: str | None = None
     model_id: str | None = None
     table: str | None = None
     column: str | None = None
@@ -155,6 +156,7 @@ def _from_call(call: str, m: Model):
     if fam:
         m.estimator = f"{m.estimator} ({fam})"
     m.weights, m.subset = _call_arg(call, "weights"), _call_arg(call, "subset")
+    m.data = _call_arg(call, "data")
     pm = _call_arg(call, "model")
     if pm and m.estimator == "plm":
         m.estimator = f"plm ({pm.strip(chr(34))})"

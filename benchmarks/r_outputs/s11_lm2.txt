@@ -1,0 +1,20 @@
+
+Call:
+lm(formula = admissions ~ pm25 + humidity, data = d)
+
+Residuals:
+    Min      1Q  Median      3Q     Max 
+-3.3306 -0.6507  0.0104  0.6622  3.6196 
+
+Coefficients:
+            Estimate Std. Error t value Pr(>|t|)    
+(Intercept)  3.04869    0.04206  72.491   <2e-16 ***
+pm25        -0.10126    0.04391  -2.306   0.0215 *  
+humidity     0.09841    0.04030   2.442   0.0149 *  
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 1.019 on 584 degrees of freedom
+Multiple R-squared:  0.019,	Adjusted R-squared:  0.01564 
+F-statistic: 5.655 on 2 and 584 DF,  p-value: 0.003696
+

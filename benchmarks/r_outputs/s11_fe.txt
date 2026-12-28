@@ -1,0 +1,39 @@
+
+Call:
+lm(formula = mortality ~ pm25 + humidity + factor(city), data = d)
+
+Residuals:
+     Min       1Q   Median       3Q      Max 
+-2.75768 -0.60250  0.02657  0.59461  3.04308 
+
+Coefficients:
+               Estimate Std. Error t value Pr(>|t|)    
+(Intercept)     8.03064    0.19017  42.228  < 2e-16 ***
+pm25            0.35951    0.04381   8.205 1.56e-15 ***
+humidity       -0.32104    0.04014  -7.997 7.23e-15 ***
+factor(city)2  -0.33402    0.27661  -1.208 0.227720    
+factor(city)3   0.45514    0.25649   1.774 0.076519 .  
+factor(city)4   0.22644    0.27162   0.834 0.404827    
+factor(city)5   0.04718    0.26036   0.181 0.856276    
+factor(city)6   0.21333    0.26215   0.814 0.416116    
+factor(city)7   0.60500    0.27118   2.231 0.026075 *  
+factor(city)8   0.11367    0.27959   0.407 0.684476    
+factor(city)9   0.47540    0.25670   1.852 0.064553 .  
+factor(city)10  0.44453    0.25677   1.731 0.083957 .  
+factor(city)11  0.57957    0.28022   2.068 0.039067 *  
+factor(city)12  0.68995    0.26671   2.587 0.009934 ** 
+factor(city)13  0.73134    0.26025   2.810 0.005123 ** 
+factor(city)14  0.83918    0.26890   3.121 0.001896 ** 
+factor(city)15  0.55967    0.26483   2.113 0.035009 *  
+factor(city)16  0.73707    0.26245   2.808 0.005151 ** 
+factor(city)17  0.91873    0.26902   3.415 0.000683 ***
+factor(city)18  0.94970    0.25888   3.668 0.000267 ***
+factor(city)19  0.86904    0.26254   3.310 0.000992 ***
+factor(city)20  0.93860    0.27659   3.393 0.000739 ***
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 1.005 on 565 degrees of freedom
+Multiple R-squared:  0.2771,	Adjusted R-squared:  0.2502 
+F-statistic: 10.31 on 21 and 565 DF,  p-value: < 2.2e-16
+

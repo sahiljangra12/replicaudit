@@ -1,0 +1,21 @@
+
+Call:
+lm(formula = richness ~ forest.cover + elevation, data = d, subset = ecoregion <= 
+    10)
+
+Residuals:
+     Min       1Q   Median       3Q      Max 
+-2.56288 -0.74393  0.02067  0.74307  2.97896 
+
+Coefficients:
+             Estimate Std. Error t value Pr(>|t|)    
+(Intercept)   8.31874    0.05520 150.708  < 2e-16 ***
+forest.cover -0.41620    0.05777  -7.205 3.75e-12 ***
+elevation    -0.27936    0.05949  -4.696 3.85e-06 ***
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 1.023 on 341 degrees of freedom
+Multiple R-squared:  0.1785,	Adjusted R-squared:  0.1736 
+F-statistic: 37.04 on 2 and 341 DF,  p-value: 2.777e-15
+

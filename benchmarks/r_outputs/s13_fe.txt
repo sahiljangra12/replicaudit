@@ -1,0 +1,39 @@
+
+Call:
+lm(formula = bmi ~ dose + baseline_age + factor(site), data = d)
+
+Residuals:
+    Min      1Q  Median      3Q     Max 
+-3.4403 -0.5916 -0.0381  0.6302  3.0437 
+
+Coefficients:
+               Estimate Std. Error t value Pr(>|t|)    
+(Intercept)     7.95418    0.14753  53.917  < 2e-16 ***
+dose            0.43870    0.03753  11.688  < 2e-16 ***
+baseline_age   -0.22815    0.04060  -5.620 2.86e-08 ***
+factor(site)2   0.14018    0.23185   0.605 0.545659    
+factor(site)3   0.31665    0.21702   1.459 0.145029    
+factor(site)4   0.18050    0.22362   0.807 0.419881    
+factor(site)5   0.22291    0.22535   0.989 0.322939    
+factor(site)6   0.60569    0.22172   2.732 0.006473 ** 
+factor(site)7   0.46773    0.22185   2.108 0.035391 *  
+factor(site)8   0.49944    0.23234   2.150 0.031956 *  
+factor(site)9   0.83858    0.21683   3.867 0.000121 ***
+factor(site)10  0.60574    0.26054   2.325 0.020388 *  
+factor(site)11  0.90414    0.26418   3.422 0.000660 ***
+factor(site)12  0.48502    0.22564   2.150 0.031968 *  
+factor(site)13  0.90254    0.23655   3.816 0.000149 ***
+factor(site)14  0.78709    0.22167   3.551 0.000412 ***
+factor(site)15  0.68483    0.22787   3.005 0.002757 ** 
+factor(site)16  0.93169    0.22769   4.092 4.83e-05 ***
+factor(site)17  0.76463    0.21730   3.519 0.000464 ***
+factor(site)18  1.06466    0.20869   5.102 4.44e-07 ***
+factor(site)19  1.06589    0.23410   4.553 6.33e-06 ***
+factor(site)20  1.04934    0.22733   4.616 4.73e-06 ***
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 0.9784 on 639 degrees of freedom
+Multiple R-squared:  0.2666,	Adjusted R-squared:  0.2425 
+F-statistic: 11.06 on 21 and 639 DF,  p-value: < 2.2e-16
+

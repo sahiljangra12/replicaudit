@@ -1,0 +1,39 @@
+
+Call:
+lm(formula = wage ~ educ + tenure + factor(region), data = d)
+
+Residuals:
+    Min      1Q  Median      3Q     Max 
+-2.6303 -0.6814  0.0186  0.5615  3.3186 
+
+Coefficients:
+                 Estimate Std. Error t value Pr(>|t|)    
+(Intercept)       7.90066    0.35988  21.954  < 2e-16 ***
+educ              0.50452    0.07944   6.351 1.47e-09 ***
+tenure           -0.39211    0.07928  -4.946 1.63e-06 ***
+factor(region)2   0.35696    0.51257   0.696  0.48700    
+factor(region)3   0.72095    0.48114   1.498  0.13564    
+factor(region)4  -0.28792    0.49423  -0.583  0.56086    
+factor(region)5  -0.21310    0.48112  -0.443  0.65832    
+factor(region)6   0.18800    0.48055   0.391  0.69607    
+factor(region)7   0.55437    0.45053   1.230  0.22000    
+factor(region)8   0.14472    0.45561   0.318  0.75109    
+factor(region)9   0.72060    0.45619   1.580  0.11582    
+factor(region)10  0.24348    0.52437   0.464  0.64294    
+factor(region)11  0.53431    0.54898   0.973  0.33162    
+factor(region)12  0.81124    0.45747   1.773  0.07774 .  
+factor(region)13  0.71664    0.46392   1.545  0.12403    
+factor(region)14  0.42077    0.47279   0.890  0.37459    
+factor(region)15  0.78378    0.43572   1.799  0.07360 .  
+factor(region)16  0.97865    0.48270   2.027  0.04398 *  
+factor(region)17  0.85000    0.48029   1.770  0.07833 .  
+factor(region)18  1.17551    0.45940   2.559  0.01126 *  
+factor(region)19  1.39242    0.45898   3.034  0.00274 ** 
+factor(region)20  0.82142    0.48421   1.696  0.09141 .  
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 1.012 on 195 degrees of freedom
+Multiple R-squared:  0.3733,	Adjusted R-squared:  0.3058 
+F-statistic:  5.53 on 21 and 195 DF,  p-value: 1.91e-11
+

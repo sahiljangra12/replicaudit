@@ -1,0 +1,21 @@
+
+Call:
+glm(formula = detected ~ forest.cover + elevation, family = binomial, 
+    data = d)
+
+Coefficients:
+             Estimate Std. Error z value Pr(>|z|)    
+(Intercept)  -0.04920    0.07737  -0.636    0.525    
+forest.cover -0.39859    0.08031  -4.963 6.93e-07 ***
+elevation     0.06532    0.08203   0.796    0.426    
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+(Dispersion parameter for binomial family taken to be 1)
+
+    Null deviance: 967.06  on 697  degrees of freedom
+Residual deviance: 940.36  on 695  degrees of freedom
+AIC: 946.36
+
+Number of Fisher Scoring iterations: 4
+

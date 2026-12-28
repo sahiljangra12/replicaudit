@@ -1,0 +1,20 @@
+
+Call:
+glm(formula = died ~ pm25 + humidity, family = binomial, data = d)
+
+Coefficients:
+            Estimate Std. Error z value Pr(>|z|)    
+(Intercept) -0.03161    0.08535  -0.370    0.711    
+pm25         0.55900    0.09512   5.877 4.18e-09 ***
+humidity    -0.04262    0.08196  -0.520    0.603    
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+(Dispersion parameter for binomial family taken to be 1)
+
+    Null deviance: 813.71  on 586  degrees of freedom
+Residual deviance: 775.41  on 584  degrees of freedom
+AIC: 781.41
+
+Number of Fisher Scoring iterations: 4
+

@@ -1,0 +1,40 @@
+
+Call:
+lm(formula = crop_yield ~ rainfall + slope + factor(district), 
+    data = d)
+
+Residuals:
+     Min       1Q   Median       3Q      Max 
+-2.49295 -0.62878 -0.02268  0.64456  2.95347 
+
+Coefficients:
+                    Estimate Std. Error t value Pr(>|t|)    
+(Intercept)         7.685178   0.283773  27.082  < 2e-16 ***
+rainfall           -0.441366   0.065774  -6.710 1.47e-10 ***
+slope              -0.349512   0.065099  -5.369 1.92e-07 ***
+factor(district)2   0.002352   0.427486   0.006 0.995614    
+factor(district)3   0.604316   0.386009   1.566 0.118817    
+factor(district)4   0.483637   0.408285   1.185 0.237404    
+factor(district)5   0.462788   0.409042   1.131 0.259057    
+factor(district)6   0.101001   0.440914   0.229 0.819015    
+factor(district)7   1.441396   0.429767   3.354 0.000931 ***
+factor(district)8   0.084803   0.416895   0.203 0.838989    
+factor(district)9   0.798086   0.427816   1.865 0.063375 .  
+factor(district)10  0.837465   0.407600   2.055 0.041036 *  
+factor(district)11  0.802204   0.417064   1.923 0.055647 .  
+factor(district)12  0.726031   0.403791   1.798 0.073472 .  
+factor(district)13  1.094610   0.393823   2.779 0.005892 ** 
+factor(district)14  1.219863   0.370108   3.296 0.001135 ** 
+factor(district)15  1.294454   0.535387   2.418 0.016387 *  
+factor(district)16  0.979258   0.381267   2.568 0.010843 *  
+factor(district)17  0.887567   0.367999   2.412 0.016648 *  
+factor(district)18  1.168932   0.385137   3.035 0.002679 ** 
+factor(district)19  1.386881   0.364132   3.809 0.000179 ***
+factor(district)20  0.970176   0.457471   2.121 0.035005 *  
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 1.016 on 232 degrees of freedom
+Multiple R-squared:  0.3342,	Adjusted R-squared:  0.274 
+F-statistic: 5.546 on 21 and 232 DF,  p-value: 6.3e-12
+

@@ -1,0 +1,40 @@
+
+Call:
+lm(formula = gdp_growth ~ trade_share + polity2 + factor(continent), 
+    data = d)
+
+Residuals:
+    Min      1Q  Median      3Q     Max 
+-2.6901 -0.6494 -0.0141  0.6157  2.6239 
+
+Coefficients:
+                    Estimate Std. Error t value Pr(>|t|)    
+(Intercept)          8.16343    0.22156  36.845  < 2e-16 ***
+trade_share         -0.49345    0.04047 -12.194  < 2e-16 ***
+polity2             -0.24184    0.03809  -6.348 4.29e-10 ***
+factor(continent)2  -0.19921    0.28506  -0.699 0.484917    
+factor(continent)3  -0.08286    0.29193  -0.284 0.776635    
+factor(continent)4   0.17466    0.27962   0.625 0.532454    
+factor(continent)5  -0.08859    0.27729  -0.319 0.749467    
+factor(continent)6   0.04966    0.27820   0.178 0.858392    
+factor(continent)7   0.23551    0.27671   0.851 0.395040    
+factor(continent)8   0.47452    0.27152   1.748 0.081044 .  
+factor(continent)9   0.36939    0.31811   1.161 0.246016    
+factor(continent)10  0.63225    0.28347   2.230 0.026090 *  
+factor(continent)11  0.36574    0.28350   1.290 0.197516    
+factor(continent)12  0.37433    0.27544   1.359 0.174646    
+factor(continent)13  0.41771    0.27290   1.531 0.126385    
+factor(continent)14  0.59279    0.28315   2.094 0.036720 *  
+factor(continent)15  0.51519    0.27513   1.872 0.061623 .  
+factor(continent)16  0.54141    0.28325   1.911 0.056430 .  
+factor(continent)17  0.77159    0.28130   2.743 0.006270 ** 
+factor(continent)18  0.79280    0.27561   2.877 0.004163 ** 
+factor(continent)19  1.00041    0.27378   3.654 0.000281 ***
+factor(continent)20  0.73811    0.27965   2.639 0.008521 ** 
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 0.9654 on 602 degrees of freedom
+Multiple R-squared:  0.3152,	Adjusted R-squared:  0.2913 
+F-statistic: 13.19 on 21 and 602 DF,  p-value: < 2.2e-16
+

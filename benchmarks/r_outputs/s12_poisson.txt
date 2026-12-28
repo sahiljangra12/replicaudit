@@ -1,0 +1,21 @@
+
+Call:
+glm(formula = conflicts ~ trade_share + polity2, family = poisson, 
+    data = d)
+
+Coefficients:
+            Estimate Std. Error z value Pr(>|z|)    
+(Intercept)  0.32678    0.03411   9.581  < 2e-16 ***
+trade_share -0.14240    0.03452  -4.125  3.7e-05 ***
+polity2     -0.01549    0.03336  -0.464    0.642    
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+(Dispersion parameter for poisson family taken to be 1)
+
+    Null deviance: 763.32  on 623  degrees of freedom
+Residual deviance: 746.28  on 621  degrees of freedom
+AIC: 1885
+
+Number of Fisher Scoring iterations: 5
+

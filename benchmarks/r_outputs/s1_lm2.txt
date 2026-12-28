@@ -1,0 +1,20 @@
+
+Call:
+lm(formula = hours ~ educ + tenure, data = d)
+
+Residuals:
+     Min       1Q   Median       3Q      Max 
+-2.90009 -0.72354 -0.01937  0.71553  2.57256 
+
+Coefficients:
+            Estimate Std. Error t value Pr(>|t|)    
+(Intercept)  2.97315    0.07140  41.641   <2e-16 ***
+educ        -0.16803    0.07613  -2.207   0.0284 *  
+tenure       0.06834    0.07897   0.865   0.3878    
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 1.046 on 214 degrees of freedom
+Multiple R-squared:  0.02523,	Adjusted R-squared:  0.01612 
+F-statistic:  2.77 on 2 and 214 DF,  p-value: 0.06494
+

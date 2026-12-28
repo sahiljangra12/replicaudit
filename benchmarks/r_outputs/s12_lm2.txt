@@ -1,0 +1,20 @@
+
+Call:
+lm(formula = inflation ~ trade_share + polity2, data = d)
+
+Residuals:
+    Min      1Q  Median      3Q     Max 
+-2.5321 -0.6492 -0.0088  0.6883  3.4804 
+
+Coefficients:
+            Estimate Std. Error t value Pr(>|t|)    
+(Intercept)  3.01324    0.03960  76.090  < 2e-16 ***
+trade_share  0.18018    0.04052   4.447 1.03e-05 ***
+polity2      0.15999    0.03873   4.131 4.10e-05 ***
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 0.9887 on 621 degrees of freedom
+Multiple R-squared:  0.0541,	Adjusted R-squared:  0.05106 
+F-statistic: 17.76 on 2 and 621 DF,  p-value: 3.16e-08
+
