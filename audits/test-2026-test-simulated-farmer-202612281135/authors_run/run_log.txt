@@ -1,4 +1,0 @@
-11:36:40 language: R; running: main.R
-11:36:40 not run (other languages): 1 Python
-11:36:40 main.R: exit 0 after 0s
-11:36:40 0 text output files written by the code

@@ -6,6 +6,7 @@ Found by running real requests through the live site:
 - AI scripts run on GitHub's machines again.
 - Pages no longer run with cached scripts of an older release.
 - The status page shows findings as cards on phones, and no longer promises pickup within 5 minutes.
+- A damaged archive is named in the message. `pyreadstat` is installed, as the AI instructions say.
 - Optional token for starting audits at once.
 
 ## 0.3.0 (methodology 2.0), 28 December 2026

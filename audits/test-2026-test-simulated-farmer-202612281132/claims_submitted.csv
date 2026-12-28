@@ -1,3 +1,0 @@
-id,description,b,se,n,main,outcome,variable
-B1,Training on log income,0.082,0.031,1176,yes,log(income),trained
-B2,Training by women (no names given),-0.091,0.073,1200,no,,

@@ -126,3 +126,29 @@ def test_scripts_carry_a_mark_of_their_content(tmp_path):
         if page.name != "report.html":
             found = re.findall(r'(?:src|href)="(?:\.\./)*(?:style\.css|site\.js|submit\.js|estimates\.js|status\.js)([^"]*)"', page.read_text())
             assert found and all(re.fullmatch(r"\?v=[0-9a-f]{10}", x) for x in found), page
+
+
+def test_promised_packages_are_installed():
+    """The prompt tells the model what it can import; a missing one makes every script fail."""
+    import importlib.util
+    import re
+    from replicaudit.prompts import SYSTEM
+    names = re.search(r"\(([^)]*) are installed\)", SYSTEM).group(1)
+    for n in re.split(r",\s*", names):
+        assert importlib.util.find_spec(n), n
+
+
+def test_damaged_archive_is_named(tmp_path, monkeypatch):
+    import json
+    from replicaudit import fetch, intake
+    monkeypatch.setattr(fetch, "delete_uploads", lambda r: 0)
+
+    def damaged(ref, dest):
+        p = dest / "data.zip"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(b"PK not a zip")
+        return p
+    monkeypatch.setattr(fetch, "fetch_upload", damaged)
+    body = "### Paper title\n\nT\n\n### Paper DOI\n\n10.5555/x\n\n### Replication package\n\nupload://0123456789abcdef/data.zip\n"
+    d = intake.fetch_materials(body, tmp_path / "a", tmp_path / "m")
+    assert "data.zip could not be opened" in json.loads((d / "submission.json").read_text())["error"]
