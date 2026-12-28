@@ -752,6 +752,17 @@ def write_downloads(a, d: Path):
     a["downloads"] = {p.name for p in d.iterdir()}
 
 
+def version_assets(out: Path):
+    """Give every script and style address a mark of its content, so a page never runs with files cached from an older release."""
+    import hashlib
+    tag = {f: hashlib.sha256((out / f).read_bytes()).hexdigest()[:10] for f in ("style.css", "site.js", "submit.js", "estimates.js", "status.js")}
+    for p in out.rglob("*.html"):
+        t = p.read_text(encoding="utf-8")
+        new = re.sub(r'((?:src|href)="(?:\.\./)*)(style\.css|site\.js|submit\.js|estimates\.js|status\.js)(?:\?v=[^"]*)?"', lambda m: f'{m[1]}{m[2]}?v={tag[m[2]]}"', t)
+        if new != t:
+            p.write_text(new, encoding="utf-8")
+
+
 def build_site(audits_dir="audits", out="_site", include_drafts=False, static_dir=None, pdf=True, demo_dir=None):
     out = Path(out)
     if out.exists():
@@ -804,5 +815,6 @@ def build_site(audits_dir="audits", out="_site", include_drafts=False, static_di
     (out / "audits.json").write_text(json.dumps([{"doi": (x["sub"].get("doi") or "").lower().replace("https://doi.org/", ""), "slug": x["slug"], "title": x["sub"].get("title"),
                                                   "status": x["sub"].get("status")} for x in audits if x["sub"].get("status") in PUBLIC]))
     (out / "index.html").write_text(index_page(audits, (demo / "audit.json").exists()), encoding="utf-8")
+    version_assets(out)
     (out / ".nojekyll").write_text("")
     return out
