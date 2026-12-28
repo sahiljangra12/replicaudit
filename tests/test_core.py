@@ -116,3 +116,13 @@ def test_planned_features_are_off(monkeypatch):
     monkeypatch.setenv("REPLICAUDIT_FEATURE_PRIVATE_REVIEW", "1")
     assert not enabled("billing") and not enabled("private_review")
     assert allowed("reviewer", "decide_claim") and not allowed("researcher", "publish") and not allowed("nobody", "publish")
+
+
+def test_scripts_carry_a_mark_of_their_content(tmp_path):
+    import re
+    from replicaudit.site import build_site
+    out = build_site("audits", tmp_path / "s", pdf=False)
+    for page in out.rglob("*.html"):
+        if page.name != "report.html":
+            found = re.findall(r'(?:src|href)="(?:\\.\\./)*(?:style\\.css|site\\.js|submit\\.js|estimates\\.js|status\\.js)([^"]*)"', page.read_text())
+            assert found and all(re.fullmatch(r"\\?v=[0-9a-f]{10}", x) for x in found), page
