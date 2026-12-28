@@ -4,6 +4,8 @@
   base = "netlify"
   publish = "public"
   command = "echo intake API ready"
+  # Audit results are pushed to main too. Deploy only when this folder changed: each deploy costs credits.
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- ."
 
 [functions]
   directory = "functions"

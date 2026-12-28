@@ -1,9 +1,11 @@
 # ReplicAudit
 
 **Open, automated replication audits of published empirical research. Free to run.**
-Website: https://sahiljangra12.github.io/replicaudit/
+Website: https://sahillab.com/replicaudit/
 
-Someone submits a paper on the website: its DOI, the replication package, the paper PDF and any supplementary files, as links or uploads. ReplicAudit runs the authors' own code, checks every reported estimate against the paper, rebuilds what it can't run, stress-tests the headline result, and shows the results on the website. Every script, log and checksum is public, and a person reviews each audit before it joins the registry.
+Someone submits a paper on the website: its DOI, the replication package, the paper PDF and any supplementary files, as links or uploads. ReplicAudit runs the authors' own code, finds the model behind each reported estimate, compares the numbers at the precision the paper prints, and shows the evidence on the website. A person reviews each audit before it joins the registry.
+
+It checks computational reproducibility. It does not decide whether a result is true, causal or free of misconduct. Accuracy on real papers has not been measured yet: see the [benchmark](docs/BENCHMARK_RESULTS.md) and the [limitations](docs/KNOWN_LIMITATIONS.md).
 
 ## How it works
 
@@ -13,9 +15,9 @@ Website (GitHub Pages)  ──►  intake function (Netlify, free)  ──►  r
         │                                                              ▼
  status page shows results  ◄──  results saved  ◄──  GitHub Actions (free on public repos)
                                                         1. fetch materials, checksum every file
-                                                        2. run the authors' R / Python code as published
-                                                           and find every reported number in its output
-                                                        3. AI stage: Stata → Python, anything not found,
+                                                        2. run the authors' R / Python code, isolated,
+                                                           identify each model, then compare the numbers
+                                                        3. AI stage: blind reconstruction of what is open,
                                                            robustness checks (free open-source model on
                                                            the same machine, or Claude if a key is set)
 ```
@@ -41,14 +43,13 @@ Optional: secret `ANTHROPIC_API_KEY` to use Claude instead of the free model; va
 New audits appear at once on the requester's status page and as an *unreviewed* page on the website, but not in the registry. Nobody is emailed. To publish one:
 
 ```bash
-python -m replicaudit publish audits/<slug> --reviewer "Your Name"
+python -m replicaudit review audits/<slug>                                   # list estimates, findings and candidates
+python -m replicaudit review audits/<slug> --claim T1c1 --decision confirm --reviewer "Your Name"
+python -m replicaudit review audits/<slug> --claim T3c1 --decision change --candidate 2 --comment "Column 1 has no controls" --reviewer "Your Name"
+python -m replicaudit publish audits/<slug> --reviewer "Your Name"           # creates review.md the first time
 ```
 
-This marks the audit as published and creates `audits/<slug>/review.md`. Write your assessment there, and add your own suggestions under `## Suggestions`, one per line. Check the estimates, the scripts behind anything not reproduced, and the robustness variants (delete any variant that isn't a defensible alternative). Then commit and push. The website rebuilds itself and the audit gets:
-
-* its page in the registry, with the estimates table, the "audit vs paper" chart and the robustness chart,
-* a **Suggestions** section: automatic ones from fixed rules (each states the finding it rests on) plus yours,
-* a typeset **PDF report** (LaTeX, house style in `latex/style.tex`), downloadable from the page.
+Every estimate needs a decision, and `review.md` needs an assessment (own suggestions under `## Suggestions`), before `publish` works. Then commit and push. A response from the authors goes into `author_response.md`. To take an audit back: `python -m replicaudit status audits/<slug> --set withdrawn --by "Your Name" --note "reason"`. Earlier versions are kept in `versions/`.
 
 To preview a report locally: `python -m replicaudit report-pdf audits/<slug>`.
 
@@ -63,6 +64,7 @@ python -m replicaudit run --backend none --package path/to/package --paper paper
 
 # with a free local model (Ollama running) or Claude (ANTHROPIC_API_KEY set): --backend auto
 python -m replicaudit run --backend auto --package path/to/package --claims claims.csv --out runs/mypaper
+#   claims.csv: id,description,b,se,n,main,outcome,variable   (outcome and variable as named in the code)
 
 # replay a published audit exactly, from its saved model answers
 python -m replicaudit run --backend replay --fixtures audits/<slug>/llm_log --package path/to/package \
@@ -71,39 +73,28 @@ python -m replicaudit run --backend replay --fixtures audits/<slug>/llm_log --pa
 python -m replicaudit site --out _site            # build the website
 ```
 
-## Verdicts
+## Verdicts and safeguards
 
-| Verdict | Meaning |
-|---|---|
-| Reproduced | b and se equal the paper's after rounding to its printed decimals (N too, where reported) |
-| Close | same sign and within 5%, or exact b with a different N |
-| Size differs / Sign differs | direction holds but size doesn't / sign reversed |
-| Not rebuilt | the AI stage could not produce a working script |
-| Not found | the number was not in the authors' outputs and no rebuild succeeded (not evidence of an error) |
+"Reproduced" needs all of this: the authors' own code, the right variable and outcome, one model that fits, and a coefficient, standard error and N that match what is printed. Everything else gets a more careful verdict: [definitions](docs/VERDICT_DEFINITIONS.md), [methodology](docs/SCIENTIFIC_METHODOLOGY.md), [supported methods](docs/SUPPORTED_METHODS.md).
 
-Each estimate also shows **how** it was checked: *authors' own code* or *AI rebuild*. A headline result is **fragile** when fewer than 75% of robustness variants keep its sign and 5% significance. The full protocol is on the [Methods](https://sahiljangra12.github.io/replicaudit/methods.html) page.
-
-## Safeguards
-
-* Authors' code and model-written scripts run with credentials removed from their environment and with time limits. The job that runs them can only read the repository; a separate job saves the results.
-* Only the *fetch* job can read uploaded files (via its OIDC identity); the *audit* job that runs submitted code has no identity token and read-only repository access.
-* Scripts that contain the paper's reported value as a literal are rejected.
-* Uploaded files and authors' data are never published; derived data files are not saved.
-* Nothing joins the registry without human review.
+* Submitted code runs as its own user without privileges, credentials or network access. [Security](docs/SECURITY.md)
+* Uploaded files are encrypted between jobs and never published. There is no private mode. [Privacy](docs/PRIVACY.md)
+* The AI never sees the reported numbers and never decides a finding.
+* Nothing joins the registry without a person's decision on every estimate.
 
 ## Layout
 
 ```
-replicaudit/   fetch.py (DOI/Zenodo/Dataverse/OSF/GitHub/zip/uploads) · intake.py · runcode.py (authors' code)
-               match.py (find estimates in output) · pipeline.py · backends.py · sandbox.py · compare.py
-               suggest.py (suggestions) · figures.py · latex.py (PDF report) · prompts.py · report.py · site.py · cli.py
-latex/         style.tex — the report's LaTeX style
-site_src/      website styles and scripts (form, PDF estimate finder, status page) + bundled pdf.js
-netlify/       intake function (Netlify builds only this folder) (website → stored files + request queue)
-tools/         server-side PDF table reader (same code as the website)
-audits/        one folder per audit
-.github/       workflows (audit, website, tests) and the request form
+replicaudit/   the engine (docs/ARCHITECTURE.md lists every module)
+benchmarks/    cases with known answers, recorded R output, PDFs, and the old engine for comparison
+tests/         unit, reference, safety, API, end-to-end and browser tests
+examples/      a small test package, and the example audit shown on the website
+site_src/      website styles and scripts     latex/   report style
+netlify/       intake function                tools/   PDF table reader, encrypted hand-off
+audits/        one folder per audit           docs/    documentation
 ```
+
+More: [deployment](docs/DEPLOYMENT.md) · [rollback](docs/ROLLBACK.md) · [costs](docs/COST_MODEL.md) · [findings of the December 2026 audit](docs/AUDIT_FINDINGS.md) · [changelog](docs/CHANGELOG.md)
 
 ## Licence
 

@@ -107,3 +107,12 @@ def test_github_clone_command_with_branch(monkeypatch, tmp_path):
     fetch.fetch_package("https://github.com/o/r/tree/dev/sub", tmp_path / "package")
     assert seen["cmd"][:6] == ["git", "clone", "--branch", "dev", "--depth", "1"]
     assert (tmp_path / "package" / "a.R").exists()
+
+
+def test_planned_features_are_off(monkeypatch):
+    from replicaudit.features import FLAGS, allowed, enabled
+    assert not any(enabled(f) for f in FLAGS)
+    monkeypatch.setenv("REPLICAUDIT_FEATURE_BILLING", "1")
+    monkeypatch.setenv("REPLICAUDIT_FEATURE_PRIVATE_REVIEW", "1")
+    assert not enabled("billing") and not enabled("private_review")
+    assert allowed("reviewer", "decide_claim") and not allowed("researcher", "publish") and not allowed("nobody", "publish")
