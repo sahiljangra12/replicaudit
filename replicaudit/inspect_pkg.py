@@ -1,6 +1,7 @@
 """Profile a replication package without any model: data files, columns, code."""
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -96,3 +97,36 @@ def describe_frame(path: str | Path, max_cols: int = 200) -> str:
         else:
             out.append(f"- {c} ({s.dtype}): missing={int(s.isna().sum())} unique={s.nunique()}")
     return "\n".join(out)
+
+
+def relevant_code(code_text: str, claims: list[dict], limit: int) -> str:
+    """The authors' scripts that name the claims' variables first, cut to what the model can read."""
+    if len(code_text) <= limit:
+        return code_text
+    parts = [p for p in re.split(r"(?m)^(?====== .+ =====$)", code_text) if p.strip()]
+    words = {w.lower() for c in claims for f in ("variable", "outcome", "interaction", "fixed_effects", "cluster")
+             for w in re.findall(r"[A-Za-z_][\w.]{2,}", str(c.get(f) or ""))}
+    parts.sort(key=lambda p: (p.split(" =====")[0].lower().endswith((".md", ".txt")), -sum(w in p.lower() for w in words)))
+    out, room = [], limit
+    for p in parts:
+        if room < 200:
+            break
+        out.append(p if len(p) <= room else p[:room] + "\n[cut here: the rest is not shown]")
+        room -= len(p)
+    return "\n\n".join(out)
+
+
+_DEFINES = [re.compile(r"^\s*(?:bys\w*\s[^:]*:\s*)?(?:g|ge|gen|gener|genera|generat|generate|egen)\s+(?:byte|int|long|float|double|str\d*\s+)?\s*(\w+)\s*=", re.M),  # Stata
+            re.compile(r"\$\s*([\w.]+)\s*(?:<-|=(?!=))"), re.compile(r"\[\[?\s*['\"]([\w.]+)['\"]\s*\]\]?\s*(?:<-|=(?!=))"),      # R, Python
+            re.compile(r"(?:mutate|transform|within|assign)\s*\([^\n]*?\b([\w.]+)\s*=(?!=)")]
+
+
+def created_variables(code_text: str, columns) -> list[tuple[str, str]]:
+    """Variables that the authors' code creates and the dataset does not have yet, each with the line that does it."""
+    have, out = {str(c) for c in columns}, {}
+    for line in code_text.splitlines():
+        for rx in _DEFINES:
+            for m in rx.finditer(line):
+                if m.group(1) not in have:
+                    out.setdefault(m.group(1), line.strip()[:200])
+    return list(out.items())

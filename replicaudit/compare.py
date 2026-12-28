@@ -29,6 +29,18 @@ def script_problem(code: str, target_b) -> str | None:
     return None
 
 
+_FORMULA = re.compile(r"""['"]([^'"\n~]+)~([^'"\n]+)['"]""")
+
+
+def outcome_as_control(code: str) -> str | None:
+    """A formula with its own outcome on the right-hand side is not a check of anything."""
+    for y, x in _FORMULA.findall(code):
+        name = re.findall(r"[A-Za-z_][\w.]*", y)
+        if name and re.search(rf"(?<![\w.]){re.escape(name[-1])}(?![\w.])", x):
+            return f"The outcome {name[-1]} is also used as a control."
+    return None
+
+
 def robustness_summary(base_b, variants: list[dict]) -> dict:
     """Describes how the estimate moves. There is no pass mark: a share of significant specifications is not a
     measure of whether a result is right, and specifications that change the estimand are counted apart."""

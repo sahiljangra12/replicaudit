@@ -585,7 +585,7 @@ METHODS = """
 <p>A <i>claim</i> is one reported number with what is known about its model: table, column, variable, outcome, estimation method, fixed effects, sample size and so on. Claims are typed by the submitter, read from the PDF's tables, or listed by a model and kept only if the numbers are printed in the paper. Anything unknown is recorded as unknown. Doubts about reading the PDF are shown separately from the statistical finding.</p>
 <h2 id="rebuild"><span class="num-h">4</span>Running the code</h2>
 <p><b>The authors' own code.</b> R and Python code runs on a fresh server, as a user without privileges and without network access. Packages it loads are installed first. The only edit is to switch off calls such as <code>setwd("C:/Users/…")</code>, and each edit is shown on the audit page. Code that draws random numbers without a seed is run twice. This step uses no AI.</p>
-<p><b>AI reconstruction.</b> Stata needs a licence that this server does not have. For Stata code, and for estimates the authors' code did not produce, a language model can write a Python version. It is never shown the reported numbers, and it is never told that its result does not match. It gets another attempt only when a script fails to run. Scripts that type in the reported value, or read it from a log, are refused.</p>
+<p><b>AI reconstruction.</b> Stata needs a licence that this server does not have. For Stata code, and for estimates the authors' code did not produce, a language model can write a Python version. It is never shown the reported numbers, and it is never told that its result does not match. It gets another attempt only when a script fails to run. The free model is small and often leaves out a control or a sample rule: in a check on five simulated packages it had not seen, one reconstruction was right, and none agreed with a wrong number. A reconstruction that disagrees is therefore no evidence against a paper. Scripts that type in the reported value, or read it from a log, are refused.</p>
 <p>Every finding says how the number was obtained:</p><ul>%EXECUTION%</ul>
 <p>Only A and B can lead to “Reproduced”.</p>
 <h2 id="matching"><span class="num-h">5</span>Matching</h2>
@@ -705,7 +705,7 @@ def submit_page():
 <section class="sec"><div class="wrap wide">
 <div class="grid g3">
 <div class="card">{i1}<h3>Found for you.</h3><p>The paper's details come from Crossref, an open-access PDF from Unpaywall, and the replication package from the data repositories that link to the paper.</p></div>
-<div class="card">{i2}<h3>Run as published.</h3><p>R and Python code runs as the authors shipped it. Stata cannot run here; an AI model can rebuild it, and the result is labelled as a reconstruction.</p></div>
+<div class="card">{i2}<h3>Run as published.</h3><p>R and Python code runs as the authors shipped it. Stata cannot run here. A small AI model tries to rebuild it, which often fails, and a rebuilt result is always labelled.</p></div>
 <div class="card">{i3}<h3>Reviewed, then published.</h3><p>Results appear on your page straight away. After review they're published with tables, charts, suggestions and a PDF report.</p></div>
 </div></div></section>""".format(i1=icon("fetch"), i2=icon("check"), i3=icon("review"))
     return page("Audit a paper", body, 0, "submit.html",

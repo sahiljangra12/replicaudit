@@ -21,9 +21,9 @@ from . import prompts
 from .backends import Backend, LoggingBackend, MissingFixture
 from . import provenance
 from .claims import blind_description, load_claims, normalise
-from .compare import robustness_summary, script_problem
+from .compare import outcome_as_control, robustness_summary, script_problem
 from .consistency import check as check_consistency
-from .inspect_pkg import describe_frame, profile_package, profile_to_markdown
+from .inspect_pkg import created_variables, describe_frame, profile_package, profile_to_markdown, relevant_code
 from .numeric import AGREE, DIFFER, compare, compare_count, parse
 from .sandbox import extract_code, run_script
 from .verdicts import EXECUTION, METHODOLOGY_VERSION, UNRESOLVED
@@ -49,6 +49,37 @@ def read_paper(path: str | Path | None) -> str:
 def _parse_json_block(answer: str):
     m = JSON_RE.findall(answer)
     return json.loads(m[-1] if m else answer)
+
+
+LOADED = prompts.PRELUDE + 'df = pd.read_parquet(WORK_DIR / "analysis.parquet")\n\n'
+
+
+def short_error(text: str) -> str:
+    """What a model needs from a traceback: its own line and the message, not the libraries' internals."""
+    if 'File "' not in text:
+        return text[-1500:]
+    lines = text.splitlines()
+    own = [f"{lines[i + 1].strip()}" for i, x in enumerate(lines[:-1]) if "/scripts/" in x and x.lstrip().startswith("File")]
+    if "FileNotFoundError" in text:
+        own.append((own.pop() if own else "") + "\n(If the task says that df is already loaded, do not read any file: use df.)")
+    last = next((i for i in range(len(lines) - 1, -1, -1) if re.match(r"[A-Za-z_][\w.]*(Error|Exception|Exit|Interrupt|Iteration)\b", lines[i])), len(lines) - 1)
+    return ("At the line: " + own[-1] + "\n" if own else "") + "\n".join(lines[last:])[:1200]
+
+
+def parse_variants(answer: str) -> list[dict]:
+    """Variants as separate code blocks with comment lines on top, or as one JSON list."""
+    from .sandbox import CODE_RE
+    out = []
+    blocks = [b for code in CODE_RE.findall(answer) for b in re.split(r"(?mi)^(?=#\s*name:)", code)]  # also several in one block
+    for code in blocks:
+        head = {k.lower(): v.strip() for k, v in re.findall(r"(?mi)^#\s*(name|why|assumption|changes_estimand):\s*(.+)$", code)}
+        if "report(" in code or "RESULT_JSON" in code:
+            out.append({"name": "unnamed variant", **head, "code": code.strip() + "\n",
+                        "changes_estimand": head.get("changes_estimand", "").lower().startswith("true")})
+    if out:
+        return out
+    found = _parse_json_block(answer)
+    return found if isinstance(found, list) else []
 
 
 class Audit:
@@ -78,12 +109,13 @@ class Audit:
                       "methodology_version": METHODOLOGY_VERSION, "started_utc": provenance.now()}
 
     # ---------------------------------------------------------------- helpers
+    created = ()     # (name, line of code) of variables that the authors create and the prepared data lack
     deadline = None  # time.time() after which the AI stage starts nothing new (AI_STAGE_BUDGET seconds)
 
     def out_of_time(self):
         return self.deadline is not None and time.time() > self.deadline
 
-    def _ask_and_run(self, key_prefix, build_prompt, target_b=None, check=None):
+    def _ask_and_run(self, key_prefix, build_prompt, target_b=None, check=None, setup=prompts.PRELUDE):
         """Ask for a script, run it, feed errors back; returns (RunResult|None, attempts list)."""
         attempts, feedback = [], ""
         for i in range(1, self.max_attempts + 1):
@@ -103,8 +135,8 @@ class Audit:
                 feedback = prompts.FEEDBACK.format(attempt=i, problem=problem, script="(none)")
                 continue
             script = self.scripts / (key.replace("/", "__") + ".py")
-            script.write_text(code, encoding="utf-8")
-            problem = script_problem(code, target_b) if target_b is not None else None
+            script.write_text(setup + code, encoding="utf-8")
+            problem = script_problem(code, target_b) or outcome_as_control(code) if target_b is not None else None
             if problem:
                 attempts.append({"attempt": i, "script": script.name, "error": problem})
                 feedback = prompts.FEEDBACK.format(attempt=i, problem=problem, script=code)
@@ -114,7 +146,7 @@ class Audit:
             if not r.ok:
                 att["error"] = r.error[-3000:]
                 attempts.append(att)
-                feedback = prompts.FEEDBACK.format(attempt=i, problem=r.error[-3000:], script=code)
+                feedback = prompts.FEEDBACK.format(attempt=i, problem=short_error(r.error) + self.hint(r.error), script=code)
                 continue
             att["result"] = r.result
             problem = check(r.result) if check else None
@@ -126,10 +158,20 @@ class Audit:
             return r, attempts, code
         return None, attempts, None
 
+    def hint(self, error: str) -> str:
+        """The authors' line that creates a variable the script could not find."""
+        last = short_error(error)
+        lines = [f"- {n}   made by:  {line}" for n, line in self.created if re.search(rf"(?<![\w.]){re.escape(n)}(?!\w)", last)]
+        return "\nThe authors' code creates it. Do the same in Python before using it:\n" + "\n".join(lines) if lines else ""
+
     def _run_script(self, script):
         pkg = self.tmp / "package"
         if not pkg.exists():
             shutil.copytree(self.package_dir, pkg, symlinks=True)
+            for f in self.data_files:  # the same files, also where a model tends to look for them
+                link = self.work / Path(f).name
+                if not os.path.lexists(link):
+                    link.symlink_to(pkg / f)
         here = self.tmp / "scripts"
         here.mkdir(exist_ok=True)
         return run_script(Path(shutil.copy(script, here)), self.work, {"PACKAGE_DIR": pkg, "WORK_DIR": self.work}, self.timeout)
@@ -148,6 +190,8 @@ class Audit:
         self.profile_md = profile_to_markdown(profile)
         (self.out / "package_profile.md").write_text(self.profile_md, encoding="utf-8")
         self.code_text = profile["code_text"]
+        self.data_files = [d["path"] for d in profile["data_files"]]
+        self.profile = profile
 
         self.claims = self.get_claims()
         self.state["claims"] = self.claims
@@ -373,22 +417,44 @@ class Audit:
         return "\n".join(f"- {c['id']}: {blind_description(c)}" for c in self.claims)
 
     def prepare(self):
+        """One dataset for all reconstructions. A package with a single data file needs no model for this: the file is
+        used as shipped, and each reconstruction applies the authors' own data steps."""
         _log("preparing analysis dataset")
         target = self.work / "analysis.parquet"
+        attempts, r = [], None
+        self.frame_origin = "The authors' data steps are already done."
+        readable = [d["path"] for d in self.profile["data_files"] if d.get("columns")]
+        if len(self.data_files) == 1 and readable:
+            script = self.scripts / "prep__as_shipped.py"
+            script.write_text(f"{prompts.PRELUDE}save(read({readable[0]!r}))\n", encoding="utf-8")
+            r = self._run_script(script)
+            attempts = [{"attempt": 0, "script": script.name, "seconds": round(r.seconds, 1), "by": "ReplicAudit",
+                         **({"result": r.result} if r.ok else {"error": r.error[-3000:]})}]
+            r = r if r.ok else None
+        if r is not None:
+            self.frame_origin = "It is the authors' data file as shipped: no data step of their code has been applied yet."
+        else:
+            room = self.backend.code_chars
+            profile = profile_to_markdown({**self.profile, "code_text": relevant_code(self.code_text, self.claims, room)})
 
-        def prompt(feedback):
-            return prompts.PREP.format(claims=self._claims_text(), profile=self.profile_md,
-                                       feedback=feedback)
+            def prompt(feedback):
+                return prompts.PREP.format(claims=self._claims_text(), profile=profile, feedback=feedback,
+                                           files=", ".join(readable) or "none could be read")
 
-        def check(res):
-            return None if target.exists() else "analysis.parquet was not written to WORK_DIR."
+            def check(res):
+                return None if target.exists() else "The dataset was not saved. End the script with save(df)."
 
-        r, attempts, code = self._ask_and_run("prep", prompt, check=check)
+            r, more, code = self._ask_and_run("prep", prompt, check=check)
+            attempts += more
         ok = r is not None and target.exists()
-        self.state["prep"] = {"ok": ok, "attempts": attempts, "result": r.result if r else None}
+        self.state["prep"] = {"ok": ok, "attempts": attempts, "result": r.result if r else None,
+                              "source": "as_shipped" if ok and len(attempts) == 1 and attempts[0].get("by") else "model"}
         if ok:
             self.frame_md = describe_frame(target)
             (self.out / "analysis_dataset.md").write_text(self.frame_md, encoding="utf-8")
+            new = self.created = created_variables(self.code_text, re.findall(r"^- (.+?) \(", self.frame_md, re.M))[:25]
+            self.missing = "" if not new else ("\nNOT IN df YET. The authors' code creates these; create the ones the claim needs, first:\n" +
+                                               "\n".join(f"- {n}   made by:  {line}" for n, line in new) + "\n")
         _log(f"prep {'ok' if ok else 'FAILED'} after {len(attempts)} attempt(s)")
         return ok
 
@@ -396,17 +462,18 @@ class Audit:
         cid = c["id"]
 
         def prompt(feedback):
-            return prompts.REBUILD.format(cid=cid, description=blind_description(c), frame=self.frame_md,
-                                          code=self.code_text[:60000], feedback=feedback)
+            return prompts.REBUILD.format(cid=cid, description=blind_description(c), frame=self.frame_md, origin=self.frame_origin, missing=self.missing,
+                                          recipes=prompts.RECIPES, code=relevant_code(self.code_text, [c], self.backend.code_chars),
+                                          feedback=feedback)
 
-        r, attempts, code = self._ask_and_run(f"rebuild/{cid}", prompt, target_b=c["b"])
+        r, attempts, code = self._ask_and_run(f"rebuild/{cid}", prompt, target_b=c["b"], setup=LOADED)
         c["attempts"] = attempts
         good = [a for a in attempts if "result" in a]
         if r is None:
             rec = {"verdict": "execution_failed", "note": "No working script within the attempt limit. This describes the pipeline, not the paper."}
         else:
             c["script"] = good[-1]["script"]
-            c["code"] = (self.scripts / c["script"]).read_text()
+            c["code"] = code
             rec = judge_reconstruction(c, r.result, self.state)
         c["reconstruction"] = rec
         if c["compare"]["verdict"] in UNRESOLVED and r is not None:
@@ -418,15 +485,23 @@ class Audit:
     def robust(self, c):
         cid = c["id"]
         key = f"robust/{cid}"
+        if c["reconstruction"]["verdict"] != "reconstruction_only":
+            c["robustness"] = {"error": "not run: the reconstruction does not arrive at the reported numbers, so variants of it would say nothing about the paper"}
+            return
+        term = c["reconstruction"]["stated_model"].get("term")
+        seen = [tuple(c["reconstruction"]["values"].get(k) for k in ("b", "se", "n"))]
         try:
             answer = self.backend.complete(key, prompts.SYSTEM, prompts.ROBUST.format(
-                cid=cid, description=blind_description(c), script=c["code"], k=self.n_robust,
-                frame=self.frame_md))
-            variants = _parse_json_block(answer)
+                cid=cid, description=blind_description(c), script=c["code"], k=self.n_robust, term=term,
+                frame=self.frame_md, recipes=prompts.RECIPES))
+            variants = parse_variants(answer)[:self.n_robust]
         except MissingFixture:
             return
         except Exception as e:
-            c["robustness"] = {"error": f"could not parse variants: {e}"}
+            c["robustness"] = {"error": f"the model's variants could not be read ({type(e).__name__})"}
+            return
+        if not variants:
+            c["robustness"] = {"error": "the model proposed no usable variant"}
             return
         out = []
         for j, v in enumerate(variants, 1):
@@ -436,15 +511,21 @@ class Audit:
             script = self.scripts / f"robust__{cid}__{j:02d}.py"
             if not isinstance(v, dict) or not v.get("code"):
                 continue
-            script.write_text(v["code"], encoding="utf-8")
-            problem = script_problem(v["code"], c["b"])
+            script.write_text(LOADED + v["code"], encoding="utf-8")
+            problem = script_problem(v["code"], c["b"]) or outcome_as_control(v["code"])
             if problem:
                 out.append({"name": _no_numbers(v.get("name")), "script": script.name, "origin": "exploratory", "error": problem})
                 continue
             r = self._run_script(script)
             row = {"name": _no_numbers(v.get("name")), "why": _no_numbers(v.get("why")), "assumption": _no_numbers(v.get("assumption")),
                    "changes_estimand": bool(v.get("changes_estimand")), "origin": "exploratory", "script": script.name}
-            if r.ok:
+            this = tuple(_num(r.result.get(k)) for k in ("b", "se", "n")) if r.ok else None
+            if r.ok and term and r.result.get("term") != term:
+                row["error"] = f"left out: it reports the coefficient {r.result.get('term')}, not {term}"
+            elif r.ok and None not in this[:2] and any(_same(this, x) for x in seen):
+                row["error"] = "left out: it fits the same model as the main script or as an earlier variant"
+            elif r.ok:
+                seen.append(this)
                 row.update({k: _num(r.result.get(k)) for k in ("b", "se", "p")}, n=r.result.get("n"))
             else:
                 row["error"] = r.error[-1500:]
@@ -519,6 +600,10 @@ def _printed_numbers(s) -> set:
         t = t.replace(",", "").rstrip(".") if not re.search(r"\.\d", t) else t.replace(",", "")
         out.add(t[1:] if t.startswith("0.") else t)
     return out
+
+
+def _same(a, b) -> bool:
+    return all(x is not None and y is not None and abs(x - y) <= 1e-9 * max(abs(x), abs(y), 1e-9) for x, y in zip(a, b))
 
 
 def _num(x):

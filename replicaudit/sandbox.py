@@ -40,7 +40,7 @@ def run_script(script: Path, workdir: Path, env_extra: dict, timeout: int = 900)
         return RunResult(False, None, r.stdout, r.stderr, r.seconds, error=f"timed out after {timeout}s")
     if r.returncode != 0:
         return RunResult(False, None, r.stdout, r.stderr, r.seconds,
-                         error="script failed:\n" + "\n".join(r.stderr.strip().splitlines()[-25:]))
+                         error="script failed:\n" + "\n".join(r.stderr.strip().splitlines()[-120:]))
     m = RESULT_RE.findall(r.stdout)
     if not m:
         return RunResult(False, None, r.stdout, r.stderr, r.seconds, error="script ran but printed no RESULT_JSON line")

@@ -106,3 +106,17 @@ The AI translation rows replay saved scripts. They test how a right, a wrong and
 
 - Release needs 0 wrongly reproduced cases here; the automated tests enforce it.
 - Before any claim of accuracy on real papers: at least 100 estimates from 20 or more published packages, chosen before the audits are run, judged by two people without seeing ReplicAudit's findings. The upper end of the 95% interval for wrongly reproduced estimates should be below 5%.
+
+## AI reconstruction with the real free model
+
+`qwen2.5-coder:3b` on a GitHub runner, 28 December 2026, 3 attempts per script. Simulated Stata and R packages with known answers; every package also has a claim with a wrong printed number. Run it with the workflow "AI stage check".
+
+| | Development (5) | Held out (5) |
+|---|---|---|
+| A script ran | 5 | 4 |
+| Coefficient, standard error and N all right | 4 | 1 |
+| Agreed with the wrong number | 0 | 0 |
+
+Before this release none ran on the live site. Prompts were adjusted on the development packages only. The held-out failures: two left out a control (one of them therefore also kept rows with missing values), one ignored the rule on years, and one never ran because of a wrong import. Ten packages are too few for a rate, and real packages are longer and harder than these.
+
+The 7-billion version was tried on the same machine and stopped after more than 20 minutes without finishing five packages, too slow for the 5 minutes an audit has.
