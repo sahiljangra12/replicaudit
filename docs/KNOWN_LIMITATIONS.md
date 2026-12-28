@@ -1,6 +1,7 @@
 # Known limitations
 
-- The free AI model (3 billion parameters) is weak. In the live check of 28 December 2026 it failed to write a working script in both attempts, so reconstruction and sensitivity checks will often be missing. Findings from the authors' code do not depend on it.
+- The free AI model (3 billion parameters) is weak. It rebuilt 4 of 5 simulated packages used for development and 1 of 5 held-out ones; it tends to leave out controls and sample rules. It never agreed with a wrong number. Findings from the authors' code do not depend on it.
+- Sensitivity checks run only when the reconstruction arrives at the reported numbers, so they will often be missing. The free model's variants are simple and need a reader's judgement.
 - Accuracy on real papers and of the AI reconstruction is unknown.
 - Paper labels rarely equal names in code. Without the code's names, many findings will be "Number found, model unverified" and need a person.
 - LaTeX and HTML tables, side-by-side tables, R hypothesis tests, ARIMA and ML metrics are searched for numbers only.

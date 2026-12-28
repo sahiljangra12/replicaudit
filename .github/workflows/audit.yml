@@ -228,7 +228,7 @@ jobs:
           backend=auto
           if [ "$HAS_CLAUDE" != "true" ] && [ ! -f "$RUNNER_TEMP/model-ready" ]; then backend=none; fi
           python -m replicaudit intake --step audit --materials "$RUNNER_TEMP/materials" --backend "$backend" \
-            --timeout 120 --max-attempts 2 --n-robust 4
+            --timeout 120 --max-attempts 3 --n-robust 4
           rm -rf "$RUNNER_TEMP/materials"
 
       # Runs even when the step above was stopped at its limit: nothing private may reach the public artifact.

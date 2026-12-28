@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.2, 28 December 2026
+
+- The AI reconstruction runs with the free model. ReplicAudit now writes the setup code itself (imports, opening files, fitting common regressions, printing the result), and a package with one data file needs no AI for the data step.
+- After an error the model gets the message, and the authors' line that creates a missing variable, instead of a long trace.
+- Sensitivity checks are run only on a reconstruction that arrives at the reported numbers. Repeated models, other coefficients and the outcome used as a control are left out.
+- New check with the real model on simulated packages (`benchmarks/ai_stage.py`, workflow "AI stage check").
+- The website no longer suggests that Stata papers can reliably be rebuilt.
+
 ## 0.3.1, 28 December 2026
 
 Found by running real requests through the live site:
