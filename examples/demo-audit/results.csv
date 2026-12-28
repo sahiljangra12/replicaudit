@@ -1,0 +1,10 @@
+id,description,table,column,outcome,variable,paper_b,paper_se,paper_n,computed_b,computed_se,computed_n,verdict,numeric,specification,evidence,execution,file,line,candidates,attempts
+T1c1,"Table 1 col 1: Training, on maize yield",1,1,yield_t,trained,0.248,0.036,"1,176",0.24812,0.03634,1176,reproduced,agrees,verified,complete,A,main.R.stdout.txt,13,3,0
+T1c1r2,"Table 1 col 1: Rainfall, on maize yield",1,1,yield_t,rain,0.106,0.018,"1,200",0.1061,0.01833,1176,sample_differs,agrees,verified,complete,A,main.R.stdout.txt,14,2,0
+T2c1,"Table 2 col 1: Training, on log income",2,1,log(income),trained,0.082,0.031,"1,176",0.08216,0.031042,1176,reproduced,agrees,verified,complete,A,main.R.stdout.txt,35,1,0
+T2c1r2,"Table 2 col 1: Rainfall, on log income",2,1,log(income),rain,-0.007,0.026,"1,176",-0.007086,0.015634,1176,partial,agrees,verified,complete,A,main.R.stdout.txt,36,1,0
+T2c1r3,"Table 2 col 1: Log land, on log income",2,1,log(income),log(land),0.364,0.031,"1,176",0.346139,0.030809,1176,discrepancy,differs,verified,complete,A,main.R.stdout.txt,37,1,0
+T2c2,"Table 2 col 2: Training, on adoption (odds ratio)",2,2,adopted,trained,1.86,0.22,"1,200",1.860266951986281,0.21759542537383528,1200,reproduced,agrees,verified,complete,A,main.R.stdout.txt,53,1,0
+T3c1,"Table 3 col 1: Training, on maize yield, by group",3,1,yield_t,trained,0.289,0.051,,,,,ambiguous,several candidates,ambiguous,partial,A,,,3,0
+T3c1r2,Table 3 col 1: Training x women,3,1,,Training x women,-0.091,0.073,,-0.09123,0.07296,1200,numeric_only,agrees,unverified,partial,A,main.R.stdout.txt,79,1,0
+T4c1,Table 4 col 1: Schooling,4,1,,Schooling,0.031,0.012,"1,150",,,,insufficient,not found,not checked,insufficient,A,,,0,0

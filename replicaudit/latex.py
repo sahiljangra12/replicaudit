@@ -11,13 +11,15 @@ import subprocess
 from datetime import date
 from pathlib import Path
 
-from .compare import VERDICTS, stars
-from .figures import fig_deviation, fig_robustness
-from .site import METHOD, SHORT, front_matter, summarize
+from .evidence import LIMITS, count, fmt
+from .figures import fig_comparison, fig_robustness
+from .review import load as load_review
+from .site import front_matter, summarize
 from .suggest import auto_suggestions, reviewer_suggestions, strip_suggestions
+from .verdicts import EXECUTION
 
 STYLE = Path(__file__).resolve().parent.parent / "latex" / "style.tex"
-SITE = "https://sahiljangra12.github.io/replicaudit"
+SITE = "https://sahillab.com/replicaudit"
 REPO = "https://github.com/sahiljangra12/replicaudit"
 
 _TEX = {"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "$": r"\$", "#": r"\#", "_": r"\_", "{": r"\{",
@@ -26,7 +28,7 @@ _TEX = {"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "$": r"\$", "#": r"\#
 
 def tex(s) -> str:
     s = "" if s is None else str(s)
-    s = s.replace("\u2212", "-").replace("\u2013", "--").replace("\u2014", "---")
+    s = s.replace("\u2212", "-").replace("\u2013", "--").replace("\u2014", "---").replace("\u00a0", " ")
     return "".join(_TEX.get(ch, ch) for ch in s)
 
 
@@ -71,189 +73,140 @@ def md(text: str) -> str:
     return "\n".join(out)
 
 
-def _num(x, d=4):
-    return "---" if x is None else f"{x:.{d}f}"
+def _itemize(items):
+    return r"\begin{itemize}" + "".join(r"\item " + x for x in items) + r"\end{itemize}"
 
 
 def build_tex(adir: Path, out: Path) -> Path:
     adir, out = Path(adir), Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    sub = json.loads((adir / "submission.json").read_text())
-    au = json.loads((adir / "audit.json").read_text())
+    sub, au = (json.loads((adir / f).read_text()) for f in ("submission.json", "audit.json"))
     rmeta, rbody = front_matter((adir / "review.md").read_text()) if (adir / "review.md").exists() else ({}, "")
-    a = {"dir": adir, "slug": adir.name, "sub": sub, "audit": au, "review": (rmeta, rbody), "response": ({}, "")}
-    s = summarize(a)
-    claims = au.get("claims", [])
-    ac = au.get("authors_code") or {}
-    pkg = sub.get("package") or {}
+    s = summarize({"dir": adir, "slug": adir.name, "sub": sub, "audit": au, "review": (rmeta, rbody), "response": ({}, ""), "decisions": load_review(adir)})
+    rs, ac, pkg, env = s["rows"], au.get("authors_code") or {}, sub.get("package") or {}, au.get("environment") or {}
     doi = (sub.get("doi") or "").replace("https://doi.org/", "")
     shutil.copy(STYLE, out / "style.tex")
-
-    figs = []
-    if claims:
-        fig_deviation(claims, out / "fig_estimates.pdf")
-        figs.append("estimates")
-    head = s["head"]
-    R = (head or {}).get("robustness") or {}
-    if R.get("variants") and (head.get("robust_base") or head.get("rebuilt")):
-        fig_robustness(head.get("robust_base") or head["rebuilt"], R["variants"], out / "fig_robustness.pdf")
-        figs.append("robustness")
-
-    c = s["counts"]
-    rs = s["rs"]
-    auto = auto_suggestions(au, sub)
-    from_reviewer = reviewer_suggestions(rbody)
-    assessment = strip_suggestions(rbody)
-    published = sub.get("status") == "published"
-    rdate = rmeta.get("date") or date.today().isoformat()
-
+    published, assessment = sub.get("status") == "published", strip_suggestions(rbody).strip()
+    auto, mine = auto_suggestions(au, sub, rs), reviewer_suggestions(rbody)
+    private = str(pkg.get("source", "")).startswith("upload://")
     L = []
     w = L.append
-    w(r"\documentclass[11pt]{article}")
-    w(r"\input{style.tex}")
-    w(r"\lhead{\small ReplicAudit --- replication audit}")
-    w(r"\rhead{\small " + tex(rmeta.get("reviewer", "ReplicAudit")) + "}")
-    w(r"\begin{document}")
-    w(r"\begin{center}")
-    w(r"{\LARGE\bfseries Replication audit of\\[3pt] ``" + tex(sub.get("title")) + r"''}\\[7pt]")
-    w(r"{\large " + tex(sub.get("authors")) + r" \quad$\cdot$\quad \emph{" + tex(sub.get("journal_year")) + r"}}\\[5pt]")
-    w(r"\href{https://doi.org/" + doi + r"}{doi:" + tex(doi) + r"}\\[8pt]")
-    w(r"{\small Reviewed by " + tex(rmeta.get("reviewer", "---")) + r" \quad$\cdot$\quad " + tex(rdate) +
-      r" \quad$\cdot$\quad ReplicAudit " + tex((au.get("environment") or {}).get("replicaudit", "")) + r"}")
+    w(r"\documentclass[11pt]{article}\input{style.tex}\lhead{\small ReplicAudit --- replication audit}\rhead{\small " + tex(rmeta.get("reviewer", "ReplicAudit")) + r"}\begin{document}\begin{center}")
+    w(r"{\LARGE\bfseries Replication audit of\\[3pt] ``" + tex(sub.get("title")) + r"''}\\[7pt]{\large " + tex(sub.get("authors")) + r" \quad$\cdot$\quad \emph{" + tex(sub.get("journal_year")) + r"}}\\[5pt]")
+    if doi:
+        w(r"\href{https://doi.org/" + doi.replace("%", r"\%").replace("#", r"\#") + r"}{doi:" + tex(doi) + r"}\\[8pt]")
+    w(r"{\small Audit \texttt{" + tex(au.get("audit_id") or adir.name) + r"}, version " + tex(sub.get("version") or "draft") + r" \quad$\cdot$\quad " + tex(rmeta.get("date") or au.get("finished") or date.today().isoformat())
+      + r" \quad$\cdot$\quad methodology " + tex(au.get("methodology_version") or "1") + r" \quad$\cdot$\quad reviewed by " + tex(rmeta.get("reviewer", "nobody yet")) + "}")
     if not published:
         w(r"\\[6pt]{\color{red}\bfseries DRAFT --- not yet reviewed. Do not cite.}")
     w(r"\end{center}")
 
-    # summary
+    # summary: separate counts, no score
     w(r"\begin{summarybox}\small\begin{itemize}[leftmargin=12pt]")
-    w(r"\item \textbf{Reproduction.} " + f"{c.get('exact', 0)} of {s['n']} reported estimates were reproduced to the precision printed in the paper"
-      + (f"; {c.get('not_found', 0) + c.get('failed', 0)} could not be found or rebuilt" if c.get('not_found', 0) + c.get('failed', 0) else "")
-      + (f"; {c.get('close', 0) + c.get('same_sign', 0) + c.get('different', 0)} differ" if c.get('close', 0) + c.get('same_sign', 0) + c.get('different', 0) else "") + ".")
+    w(r"\item \textbf{Findings.} " + f"Of {s['total']} reported estimates, {s['evaluated']} could be evaluated. {s['reproduced']} were reproduced by the authors' code at the printed precision, "
+      f"{s['discrepancies']} show a discrepancy, {s['ambiguous']} need a person's decision, {s['reconstructed']} agree only in an AI reconstruction, {s['unsupported']} use an unsupported method and {s['unresolved']} are unresolved.")
     if ac:
-        w(r"\item \textbf{Authors' code.} " + tex(f"The {ac.get('language') or ''} code ") + tex({
-            "ran": "ran without errors when run unchanged",
-            "ran with errors": "ran, with errors in some scripts",
-            "needs translation": "is Stata; the analysis was translated to Python by the AI stage",
-            "no code": "was not found in the package"}.get(ac.get("status"), ac.get("status", ""))) +
-          f"; {ac.get('found', 0)} estimates appeared directly in its output.")
-    if rs.get("n"):
-        w(r"\item \textbf{Robustness.} " + tex(f"The headline estimate ({head['id']}) kept its sign and 5% significance in "
-                                               f"{rs['share_same_sign_sig05']:.0%} of {rs['n']} alternative specifications") +
-          (r" --- \textbf{fragile}." if rs.get("fragile") else "."))
-    if assessment.strip():
-        first = re.split(r"(?<=[.!?])\s", assessment.strip().split("\n\n")[0])[0]
-        w(r"\item \textbf{Reviewer.} " + tex(first))
-    w(r"\end{itemize}\end{summarybox}")
+        w(r"\item \textbf{Code.} " + tex(EXECUTION.get(ac.get("execution")) or ac.get("reason") or "The code was not run") + ("." if ac.get("execution") else ""))
+        if ac.get("execution") and ac.get("reason"):
+            w(tex(ac["reason"]))
+    if assessment:
+        w(r"\item \textbf{Reviewer.} " + tex(re.split(r"(?<=[.!?])\s", assessment.split("\n\n")[0])[0]))
+    w(r"\item \textbf{Scope.} " + tex(LIMITS[0]) + r"\end{itemize}\end{summarybox}")
 
-    # 1 materials
-    w(r"\section{The paper and the materials audited}")
-    w(r"\begin{tabularx}{\textwidth}{@{}lX@{}}\toprule")
-    rows = [("Paper", f"{sub.get('authors', '')}, {sub.get('journal_year', '')}"),
-            ("DOI", doi),
-            ("Replication package", ("uploaded file (kept private)" if str(pkg.get("source", "")).startswith("upload://") else pkg.get("source", "---"))),
-            ("Version / commit", pkg.get("version") or pkg.get("commit") or "---"),
-            ("Files fingerprinted", f"{len(pkg.get('manifest', []))} files; SHA-256 of manifest {pkg.get('package_sha256', '')[:24]}..."),
-            ("Supplementary files", ", ".join((x.get("file") or "link") for x in sub.get("supplement") or [] if isinstance(x, dict)) or "---"),
-            ("Estimates listed by", {"pdf_tables": "the PDF table reader", "model": "the model, from the paper"}.get(
-                claims[0].get("source") if claims else None, "the submitter")),
-            ("AI model", au.get("model") or ("none" if au.get("backend") in (None, "none") else au.get("backend"))),
-            ("Software", f"Python {(au.get('environment') or {}).get('python', '')}, pandas {(au.get('environment') or {}).get('pandas', '')}, pyfixest {(au.get('environment') or {}).get('pyfixest', '')}")]
-    for k, v in rows:
+    w(r"\section{Materials received}\begin{tabularx}{\textwidth}{@{}lX@{}}\toprule")
+    src = {"pdf_tables": "the PDF table reader", "model": "a model, from the paper"}.get(rs[0]["claim"].get("source") if rs else None, "the submitter")
+    for k, v in [("Paper", f"{sub.get('authors', '')}, {sub.get('journal_year', '')}"), ("Replication package", "uploaded file (kept private)" if private else pkg.get("source", "---")),
+                 ("Version", pkg.get("version") or pkg.get("commit") or "not stated"), ("Files fingerprinted", f"{len(pkg.get('manifest', []))}" + (f"; SHA-256 of the list {pkg['package_sha256'][:24]}..." if pkg.get("package_sha256") else "")),
+                 ("Supplementary files", ", ".join((x.get("file") or "link") for x in sub.get("supplement") or [] if isinstance(x, dict)) or "none"), ("Estimates listed by", src)]:
         w(r"\textbf{" + tex(k) + "} & " + tex(v) + r" \\")
     w(r"\bottomrule\end{tabularx}")
 
-    # 2 method
-    w(r"\section{How the audit was done}")
-    w(r"The audit follows the published ReplicAudit protocol (\href{" + SITE + r"/methods.html}{Methods}). "
-      r"First, the authors' own code is run unchanged on a clean machine, and every reported estimate is searched for in its output: "
-      r"the coefficient followed closely by its standard error, both rounded to the decimals the paper prints. "
-      r"Second, where the code cannot be run (for example Stata) or an estimate is not found, a language model rebuilds the analysis in Python, "
-      r"following the authors' code; scripts that type in the paper's numbers are rejected. "
-      r"Third, the headline estimate is re-estimated under alternative specifications a careful referee could ask for. "
-      r"A person reviewed the result before publication.")
-
-    # 3 results
-    w(r"\section{Results: reported estimates}")
-    w(r"{\small\begin{longtable}{@{}p{1.25cm}p{5.3cm}>{\raggedleft\arraybackslash}p{1.45cm}>{\raggedleft\arraybackslash}p{1.75cm}p{1.9cm}p{2.0cm}@{}}")
-    w(r"\toprule \textbf{ID} & \textbf{Estimate} & \textbf{Paper} & \textbf{Audit} & \textbf{Verdict} & \textbf{How} \\ \midrule\endhead")
-    for cl in claims:
-        rb = cl.get("rebuilt") or {}
-        cm = cl.get("compare") or {}
-        paper = tex(cl["b"]) + (r"\newline{\footnotesize(" + tex(cl["se"]) + ")}" if cl.get("se") else "")
-        mine = (_num(rb.get("b")) + tex(stars(cm.get("p"))) + r"\newline{\footnotesize(" + _num(rb.get("se")) + ")}") if rb.get("b") is not None else "---"
-        w(r"\texttt{" + tex(cl["id"]) + "} & " + tex(cl["description"]) + (r" \textbf{(headline)}" if cl.get("main") else "") +
-          r" & " + paper + r" & " + mine + " & " +
-          tex(SHORT.get(cm.get("verdict"), cm.get("verdict", ""))) + " & " + tex(METHOD.get(cm.get("method"), "---")) + r" \\")
-    w(r"\bottomrule\end{longtable}}")
-    w(r"\noindent{\footnotesize Standard errors in parentheses. Stars on audit values: *** $p<0.01$, ** $p<0.05$, * $p<0.10$. "
-      r"Verdicts: " + "; ".join(f"\\emph{{{tex(SHORT[k])}}}: {tex(VERDICTS[k].lower())}" for k in ("exact", "close", "same_sign", "different", "not_found")) + ".}")
-    if "estimates" in figs:
-        w(r"\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{fig_estimates.pdf}")
-        w(r"\caption{Distance between each audited estimate and the published one, in units of the paper's standard error. "
-          r"The shaded band ($\pm0.5$) is within rounding; green points were reproduced, amber/red differ, grey were not found.}\end{figure}")
-
-    # 4 authors' code
+    w(r"\section{Computational environment}")
+    w(tex(f"ReplicAudit {env.get('replicaudit', '')}, Python {env.get('python', '')}" + (f", {env['R']}" if env.get("R") else "") + f", on {env.get('platform', 'an unrecorded system')} ({env.get('cpu', '')}). ") +
+      tex("AI model: " + (au.get("model") or "none") + ". ") + ("Submitted code ran without network access, as a user without privileges. " if ac.get("isolation") == "namespace" else "") + "The full list of package versions is in the manifest.")
     if ac.get("ran"):
-        w(r"\section{Running the authors' code}")
-        w(r"\begin{tabularx}{\textwidth}{@{}Xrr@{}}\toprule \textbf{Script} & \textbf{Exit code} & \textbf{Time (s)} \\ \midrule")
+        w(r"\par\medskip\noindent\begin{tabularx}{\textwidth}{@{}Xrr@{}}\toprule \textbf{Script} & \textbf{Exit code} & \textbf{Time (s)} \\ \midrule")
         for r in ac["ran"]:
             w(r"\file{" + tex(r["script"]) + "} & " + tex(r["exit"]) + " & " + tex(r["seconds"]) + r" \\")
         w(r"\bottomrule\end{tabularx}")
-        if ac.get("changed_files"):
-            w(r"\noindent The only change made: hard-coded working-directory lines were disabled in " +
-              ", ".join(r"\file{" + tex(f) + "}" for f in ac["changed_files"]) + ".")
+    if ac.get("changed_files"):
+        w(r"\par\medskip\noindent Working-directory calls were switched off in " + ", ".join(r"\file{" + tex(f) + "}" for f in ac["changed_files"]) + ". Nothing else in the code was changed.")
 
-    # 5 robustness
-    if R.get("variants"):
-        w(r"\section{Robustness of the headline result}")
-        w(tex(f"Headline estimate {head['id']}: {head['description']}."))
-        if "robustness" in figs:
-            w(r"\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{fig_robustness.pdf}")
-            w(r"\caption{The headline estimate under alternative specifications, with 95\% confidence intervals. "
-              r"Blue: same sign and significant at 5\%; red: not.}\end{figure}")
-        w(r"{\small\begin{longtable}{@{}p{4.2cm}p{7.2cm}rr@{}}\toprule \textbf{Specification} & \textbf{Why} & \textbf{b} & \textbf{se} \\ \midrule\endhead")
-        for v in R["variants"]:
-            w(tex(v.get("name")) + " & " + tex(v.get("why") or "") + " & " + (_num(v.get("b")) + tex(stars(v.get("p"))) if v.get("b") is not None else "failed") +
-              " & " + _num(v.get("se")) + r" \\")
-        w(r"\bottomrule\end{longtable}}")
+    w(r"\section{Methods}")
+    w(r"The authors' code is run and its output is read as models. An estimate is first tied to a model by its variable, outcome, labels, stated methods and sample size. "
+      r"Only then are the numbers compared. A value printed with $d$ decimals as $r$ stands for the interval $r \pm \tfrac{1}{2}10^{-d}$, and the computed value has to lie in it; $N$ has to be equal. "
+      r"Equal numbers from a model that cannot be identified are reported as unverified. An AI reconstruction is not shown the reported numbers and can never count as a reproduction. "
+      r"The protocol is at \url{" + SITE + "/methods.html}.")
 
-    # 6 assessment
-    if assessment.strip():
-        w(r"\section{Reviewer's assessment}")
-        w(md(assessment))
+    w(r"\needspace{9\baselineskip}\section{Reported and computed estimates}{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.45cm}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedleft\arraybackslash}p{1.8cm}>{\raggedleft\arraybackslash}p{1.9cm}>{\raggedleft\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}p{2.9cm}@{}}")
+    w(r"\toprule \textbf{ID} & \textbf{Estimate} & \textbf{Paper} & \textbf{Computed} & \textbf{$N$} & \textbf{Finding} \\ \midrule\endhead \bottomrule\endfoot")
+    for r in rs:
+        g = r["got"]
+        w(r"\texttt{\footnotesize " + tex(r["id"]) + "} & " + tex(r["description"]) + (r" \textbf{(headline)}" if r["main"] else "") + " & " + tex(str(r["b"]) + r["stars"]) + (r"\newline{\footnotesize(" + tex(r["se"]) + ")}" if r["se"] else "")
+          + " & " + (tex(fmt(g.get("b"), r["b"])) + r"\newline{\footnotesize(" + tex(fmt(g.get("se"), r["se"])) + ")}" if g.get("b") is not None else "---")
+          + " & " + tex(count(r["n"])) + r"\newline{\footnotesize " + tex(count(g.get("n"))) + "} & " + tex(r["label"]) + r"\newline{\footnotesize " + tex(r["how"]) + r"} \\[3pt]")
+    w(r"\end{longtable}}\noindent{\footnotesize Standard errors in parentheses. Under $N$: the paper's, then the computed one. Significance marks are the paper's own.}")
+    if any(r["diff_in_se"] is not None for r in rs):
+        fig_comparison(rs, out / "fig_estimates.pdf")
+        w(r"\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{fig_estimates.pdf}\caption{Computed minus reported estimate, in units of the paper's standard error. "
+          r"Grey bars: the paper's estimate $\pm1.96$ standard errors. Points and lines: the computed estimate $\pm1.96$ standard errors. Green: reproduced; amber: needs a decision; red: differs.}\end{figure}")
 
-    # 7 suggestions
-    w(r"\section{Suggestions}")
-    if not auto and not from_reviewer:
-        w("No suggestions.")
-    groups = {}
-    for x in auto:
-        groups.setdefault(x["area"], []).append(x)
-    for area in ("Estimates", "Robustness", "Package", "Readers"):
-        if area not in groups:
+    w(r"\needspace{9\baselineskip}\section{Model comparison}")
+    sel = [r for r in rs if r["selected"]]
+    if sel:
+        w(r"{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.45cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{4cm}>{\raggedright\arraybackslash}p{3.6cm}@{}}\toprule \textbf{ID} & \textbf{Model in the output} & \textbf{Confirmed} & \textbf{Location} \\ \midrule\endhead \bottomrule\endfoot")
+        for r in sel:
+            x = r["selected"]
+            ok = [k.replace("_", " ") for k, v in (x.get("identity") or {}).items() if v == "match"]
+            no = [k.replace("_", " ") for k, v in (x.get("identity") or {}).items() if v == "mismatch"]
+            w(r"\texttt{\footnotesize " + tex(r["id"]) + "} & " + tex(x.get("formula") or f"{x.get('term')} on {x.get('outcome') or 'an unnamed outcome'}") + r"\newline{\footnotesize " + tex(x.get("estimator") or "method not printed") + "} & "
+              + tex(", ".join(ok) or "nothing") + (tex("; differs: " + ", ".join(no)) if no else "") + r" & \file{" + tex(x["file"]) + "}, line " + tex(x["line"]) + r" \\")
+        w(r"\end{longtable}}")
+    else:
+        w("No estimate could be tied to a model in the output.")
+
+    for r in rs:
+        R = r["claim"].get("robustness") or {}
+        if not R.get("variants"):
             continue
-        w(r"\subsection*{" + {"Estimates": "Reported estimates", "Robustness": "Robustness", "Package": "Replication package",
-                              "Readers": "For readers"}[area] + "}")
-        w(r"\begin{itemize}")
-        for x in groups[area]:
-            w(r"\item " + tex(x["text"]) + r" {\footnotesize\color{gray}(" + tex(x["why"]) + ")}")
-        w(r"\end{itemize}")
-    if from_reviewer:
-        w(r"\subsection*{From the reviewer}\begin{itemize}")
-        for x in from_reviewer:
-            w(r"\item " + md(x).strip())
-        w(r"\end{itemize}")
+        base = r["claim"].get("robust_base") or r["got"]
+        w(r"\section{Sensitivity analysis}" + tex(f"{r['id']}: {r['description']}. The variants were proposed by an AI model after seeing the data, so they are exploratory. All of them are listed."))
+        if base.get("se") and any(v.get("se") for v in R["variants"]):
+            fig = f"fig_robustness_{rs.index(r)}.pdf"
+            fig_robustness(base, R["variants"], out / fig)
+            w(r"\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{" + fig + r"}\caption{The estimate under alternative specifications, $\pm1.96$ standard errors. Blue: same sign; red: opposite sign.}\end{figure}")
+        w(r"{\small\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{7.4cm}rr@{}}\toprule \textbf{Specification} & \textbf{Why} & \textbf{b} & \textbf{se} \\ \midrule\endhead \bottomrule\endfoot")
+        for v in R["variants"]:
+            w(tex(v.get("name")) + " & " + tex(v.get("why") or "") + (r" \emph{Answers a different question.}" if v.get("changes_estimand") else "") + " & " + (tex(fmt(v.get("b"))) if v.get("b") is not None else "did not run") + " & " + tex(fmt(v.get("se"))) + r" \\")
+        w(r"\end{longtable}}")
 
-    # 8 limitations + reproducibility
-    w(r"\section{Limitations}")
-    w(r"\begin{itemize}"
-      r"\item This audit checks computational reproducibility and robustness with the authors' data. It does not test whether the result replicates in new data."
-      r"\item ``Not found'' means the number did not appear in the code's output in a recognisable form. It is not evidence of an error."
-      r"\item Robustness specifications were chosen after seeing the data and cannot cover every defensible analysis."
-      r"\item Where an AI model rebuilt the analysis, small numerical differences can come from software defaults (for example small-sample corrections).\end{itemize}")
-    w(r"\section*{Reproducing this audit}")
-    w(r"All scripts, logs, model prompts and answers, and file checksums are at \url{" + REPO + "/tree/main/audits/" + adir.name + r"}. "
-      r"The audit page is \url{" + SITE + "/audits/" + adir.name + r"/}.")
+    w(r"\section{Discrepancies and their evidence}")
+    bad = [r for r in rs if r["tone"] == "bad" or r["verdict"] == "partial"]
+    w(_itemize(r"\textbf{" + tex(f"{r['id']}: {r['label']}.") + "} " + tex(f"{r['explanation'].get('observed', '')} {r['explanation'].get('differs', '')}") for r in bad) if bad else "None were found among the estimates that could be evaluated.")
+    if au.get("consistency"):
+        w(r"\subsection*{The paper's own numbers}" + _itemize(r"\textbf{" + tex(f["class_label"]) + "} (" + tex(", ".join(f["claims"][:6])) + "). " + tex(f"{f['finding']} {f['evidence']}") for f in au["consistency"]))
+    w(r"\section{Unresolved issues}")
+    left = [r for r in rs if r["verdict"] in ("ambiguous", "numeric_only", "human_review") or r["tone"] == "none"]
+    w(_itemize(r"\textbf{" + tex(f"{r['id']}: {r['label']}.") + "} " + tex(f"{r['explanation'].get('differs', '')} {r['explanation'].get('action', '')}") for r in left) if left else "None.")
+    w(r"\section{Limitations}" + _itemize(tex(x) for x in LIMITS))
+    w(r"\section{Reviewer's assessment}" + (md(assessment) if assessment else "Not written yet."))
+    decided = [r for r in rs if (r["reviewed"] or {}).get("comment")]
+    if decided:
+        w(_itemize(r"\textbf{" + tex(r["id"]) + "} " + tex(f"({r['reviewed']['reviewer']}, {r['reviewed']['date']}): {r['reviewed']['comment']}") for r in decided))
+
+    if auto or mine:
+        w(r"\section{Suggestions}")
+    for area, name in (("Estimates", "Reported estimates"), ("Robustness", "Sensitivity"), ("Package", "Replication package"), ("Readers", "For readers")):
+        xs = [x for x in auto if x["area"] == area]
+        if xs:
+            w(r"\subsection*{" + name + "}" + _itemize(tex(x["text"]) + r" {\footnotesize\color{gray}(" + tex(x["why"]) + ")}" for x in xs))
+    if mine:
+        w(r"\subsection*{From the reviewer}" + _itemize(md(x).strip() for x in mine))
+
+    w(r"\section{Reproducibility manifest}")
+    w(r"The manifest (\file{manifest.json}) lists checksums, software versions, limits, seeds, every change to the code and checksums of all results. "
+      r"It is in the reproducibility bundle on the audit page, \url{" + SITE + "/audits/" + adir.name + r"/}. The public record is at \url{" + REPO + "/tree/main/audits/" + adir.name + "}.")
+    w(r"\section*{References}" + tex(f"{sub.get('authors', '')} ({sub.get('journal_year', '')}). {sub.get('title', '')}.") + (r" \href{https://doi.org/" + doi + "}{doi:" + tex(doi) + "}." if doi else ""))
     w(r"\end{document}")
     (out / "report.tex").write_text("\n".join(L), encoding="utf-8")
     return out / "report.tex"

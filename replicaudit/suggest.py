@@ -9,13 +9,10 @@ import re
 from pathlib import Path
 
 
-def _fmt(x):
-    return "—" if x is None else f"{x:.4f}"
-
-
-def auto_suggestions(audit: dict, submission: dict) -> list[dict]:
-    out = []
-    claims = audit.get("claims", [])
+def auto_suggestions(audit: dict, submission: dict, rs: list[dict] | None = None) -> list[dict]:
+    from .evidence import fmt, rows
+    from .verdicts import UNRESOLVED
+    out, rs = [], rows(audit) if rs is None else rs
     ac = audit.get("authors_code") or {}
     manifest = [m.get("path", "") for m in (submission.get("package") or {}).get("manifest", [])]
     lower = [p.lower() for p in manifest]
@@ -49,47 +46,35 @@ def auto_suggestions(audit: dict, submission: dict) -> list[dict]:
             "Python dependencies had to be guessed from import statements.")
 
     # --- reported estimates
-    nf = [c for c in claims if (c.get("compare") or {}).get("verdict") in ("not_found", "failed")]
+    ids = lambda sel: ", ".join(r["id"] for r in sel[:8]) + (" and others" if len(sel) > 8 else "")
+    nf = [r for r in rs if r["verdict"] in UNRESOLVED or r["verdict"] in ("failed", "not_found")]
     if nf:
-        ids = ", ".join(c["id"] for c in nf[:8]) + (" and others" if len(nf) > 8 else "")
-        add("Estimates", "Have the code write each published table to a file (for example with esttab, modelsummary or stargazer).",
-            f"These estimates could not be found in the code's output: {ids}.")
-    for c in claims:
-        v = (c.get("compare") or {}).get("verdict")
-        rb = c.get("rebuilt") or {}
-        if v in ("close", "same_sign"):
-            add("Estimates", f"Check estimate {c['id']} ({c['description']}): the paper reports {c['b']}, the audit found {_fmt(rb.get('b'))}.",
-                "The difference is larger than rounding; a different sample, version or option may have been used.")
-        if v == "different":
-            add("Estimates", f"Estimate {c['id']} has the opposite sign in the audit ({_fmt(rb.get('b'))}) to the paper ({c['b']}). This needs checking first.",
-                "A sign change is the largest possible discrepancy.")
-        if c.get("n") and rb.get("n") and str(c["n"]).replace(",", "") != str(rb["n"]).replace(",", ""):
-            add("Estimates", f"Report how the sample for {c['id']} is formed: the paper reports N = {c['n']}, the audit used {rb['n']}.",
-                "Sample sizes differ, often because of dropped singletons or missing values.")
+        add("Estimates", "Have the code write each published table to a file with the outcome, coefficient name and N (for example with esttab, modelsummary or etable).",
+            f"These estimates could not be located in the code's output: {ids(nf)}.")
+    vague = [r for r in rs if r["verdict"] in ("numeric_only", "ambiguous")]
+    if vague:
+        add("Estimates", "State in the README which model in the output belongs to which table and column.",
+            f"The output did not show which model these estimates come from: {ids(vague)}.")
+    for r in rs:
+        v, got = r["verdict"], r["got"]
+        if v in ("discrepancy", "partial", "model_differs", "close", "same_sign") and r["explanation"].get("differs", "x"):
+            add("Estimates", f"Check estimate {r['id']} ({r['description']}): the paper reports {r['b']}, the code gives {fmt(got.get('b'), r['b'])}.", r["explanation"].get("differs") or "The difference is larger than rounding.")
+        elif v in ("direction_differs", "different"):
+            add("Estimates", f"Estimate {r['id']} has the opposite sign in the code's output ({fmt(got.get('b'), r['b'])}) to the paper ({r['b']}). This needs checking first.", "The coding of the variable or its reference category is a common cause.")
+        elif v == "sample_differs":
+            add("Estimates", f"Explain how the sample for {r['id']} is formed: the paper reports N = {r['n']}, the code uses {got.get('n')}.", "Dropped singletons and missing values are common causes.")
+    for f in audit.get("consistency") or []:
+        if f["class"] == "confirmed":
+            add("Estimates", f"Check the printed numbers for {', '.join(f['claims'])}. {f['finding']}", f["evidence"])
 
-    # --- robustness of the headline
-    for c in claims:
-        R = c.get("robustness") or {}
-        s = R.get("summary") or {}
-        if not s.get("n"):
-            continue
-        base = (c.get("robust_base") or c.get("rebuilt") or {}).get("b")
-        flips = [v for v in R.get("variants", []) if v.get("b") is not None and base is not None
-                 and ((v["b"] > 0) != (base > 0) or (v.get("p") or 1) >= 0.05)]
-        if s.get("fragile"):
-            names = "; ".join(v["name"] for v in flips[:4])
-            add("Robustness", f"Report and discuss the checks under which the headline result ({c['id']}) loses its sign or significance: {names}.",
-                f"Only {s['share_same_sign_sig05']:.0%} of {s['n']} alternative specifications keep the original sign and 5% significance.")
-        elif flips:
-            add("Robustness", f"Mention that the headline result ({c['id']}) is not significant under: {'; '.join(v['name'] for v in flips[:3])}.",
-                f"It holds in {s['share_same_sign_sig05']:.0%} of {s['n']} alternative specifications.")
-        else:
-            add("Readers", f"The headline result ({c['id']}) kept its sign and 5% significance in all {s['n']} alternative specifications tried.",
-                "No robustness concern was found by this audit.")
+    # --- sensitivity of the headline
+    for r in rs:
+        m = (r["claim"].get("robustness") or {}).get("summary") or {}
+        if m.get("n") and m.get("n_same_sign", m["n"]) < m["n"]:
+            add("Robustness", f"Discuss the specifications under which {r['id']} changes sign.", f"{m['n'] - m['n_same_sign']} of {m['n']} variants gave the opposite sign.")
 
-    if claims and all((c.get("compare") or {}).get("verdict") == "exact" for c in claims) and ac.get("status") == "ran":
-        add("Readers", "Every checked estimate was reproduced by running the authors' own code unchanged.",
-            "This is the strongest level of computational reproducibility this audit can confirm.")
+    if rs and all(r["verdict"] == "reproduced" for r in rs) and ac.get("status") == "ran":
+        add("Readers", "Every checked estimate was reproduced by running the authors' own code.", "This shows that the numbers follow from the data and code. It does not test whether the design supports the conclusion.")
     return out
 
 

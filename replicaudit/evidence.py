@@ -28,6 +28,12 @@ def fmt(x, like=None) -> str:
     return f"{x:,.{min(d, 10)}f}"
 
 
+def count(n) -> str:
+    """A sample size with thousands separators, or a dash."""
+    p = parse(n)
+    return "\u2014" if p is None else f"{int(p.value):,}" if p.value == p.value.to_integral_value() else str(n)
+
+
 def rows(audit: dict, review: dict | None = None) -> list[dict]:
     out = []
     for c in audit.get("claims", []):

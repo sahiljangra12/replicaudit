@@ -81,6 +81,14 @@ def test_matching_number_never_picks_the_model():
     assert r["verdict"] == "ambiguous" and "1 of them" in r["explanation"]["observed"]
 
 
+def test_stated_formula_tells_specifications_apart():
+    t = {"a.txt": out().replace("x + z", "x * z") + out()}
+    assert run(t, outcome="wage", variable="x")["verdict"] == "ambiguous"
+    r = run(t, outcome="wage", variable="x", specification="wage ~ z + x")
+    assert r["verdict"] == "reproduced" and r["selected"]["formula"] == "wage ~ x + z"
+    assert run(t, outcome="wage", variable="x", specification="wage ~ x + age")["verdict"] == "model_differs"
+
+
 def test_same_fit_printed_twice_is_one_model():
     csv = "term,estimate,std.error,outcome,nobs\nx,0.050113,0.011848,wage,500\n"
     r = run({"a.txt": out(), "b.csv": csv}, outcome="wage", variable="x")

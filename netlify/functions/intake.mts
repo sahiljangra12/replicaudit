@@ -96,7 +96,8 @@ async function submit(req: Request) {
   let id = clean(f.rid, 16)
   if (RID.test(id) && await queue().get(id)) return reply(req, 409, { error: "this request was already sent" })
   if (!RID.test(id)) id = [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, "0")).join("")
-  const claims = clean(f.claims, 20000)
+  if (String(f.claims ?? "").length > 45000) return reply(req, 400, { error: "too many estimates in one request; please choose fewer" })
+  const claims = clean(f.claims, 45000)
   const body =
     section("Paper title", title) +
     section("Authors", clean(f.authors, 1000)) +

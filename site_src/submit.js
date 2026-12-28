@@ -39,7 +39,11 @@
     }
     if (doi === st.doi) return;
     st = Object.assign(st, { doi: doi, meta: null, oaPdf: "", candidates: [], pick: "" });
-    $("q-msg").className = "detect info"; $("q-msg").textContent = "Looking up the paper…";
+    $("q-msg").className = "detect info"; $("q-msg").textContent = "Looking up the paper…"; $("dup").innerHTML = "";
+    getJSON("audits.json").then(function (l) {
+      var hit = l.filter(function (x) { return x.doi === doi.toLowerCase(); })[0];
+      if (hit) $("dup").innerHTML = 'This paper already has an audit: <a href="audits/' + esc(hit.slug) + '/index.html">open it</a>. You can still request a new one.';
+    }).catch(function () {});
     show("found", true); render();
     var crossref = getJSON("https://api.crossref.org/works/" + encodeURIComponent(doi)).then(function (j) {
       var m = j.message || {};
@@ -84,8 +88,10 @@
   var CODE_EXT = /\.(r|rmd|qmd|py|ipynb|do|ado|jl|m|sas|sps)$/i;
   function role(f) { return /\.pdf$/i.test(f.name) ? "pdf" : "data"; }
   function addFiles(list) {
+    var twice = 0;
     list.forEach(function (f) {
       var p = f.path || f.webkitRelativePath || f.name;
+      if (st.files.some(function (x) { return x.path === p && x.file.size === f.size; })) { twice++; return; }
       if (!f.size || /(^|\/)(\.[^\/]*|__MACOSX)(\/|$)/.test(p)) return;
       var item = { file: f, path: p, kind: role(f) };
       if (item.kind === "pdf") item.pdfRole = st.files.some(function (x) { return x.pdfRole === "paper"; }) || /supp|appendix|\bsm\b|_si\b|online/i.test(f.name) ? "supplement" : "paper";
@@ -96,6 +102,7 @@
           .catch(function () { item.inside = []; item.badZip = true; render(); });
       }
     });
+    st.fileNote = twice ? twice + (twice === 1 ? " file was" : " files were") + " already added and skipped." : "";
     st.files.filter(function (x) { return x.kind === "pdf" && !x.scanned; }).forEach(function (x) { x.scanned = true; scanPdf(x); });
     render(); save();
   }
@@ -179,16 +186,28 @@
         ? '<select data-i="' + i + '" class="chip-role" aria-label="What is this PDF?"><option value="paper"' + (x.pdfRole === "paper" ? " selected" : "") + '>Paper</option><option value="supplement"' + (x.pdfRole === "supplement" ? " selected" : "") + ">Supplement</option></select>"
         : '<span class="small">Data &amp; code</span>';
       return '<div class="item"><div class="ic">' + esc((x.file.name.split(".").pop() || "").slice(0, 4).toUpperCase()) + '</div><div class="nm" title="' + esc(x.path) + '">' + esc(x.path) +
-        "</div>" + sel + '<div class="sz">' + size(x.file.size) + '</div><button type="button" class="x" data-x="' + i + '" aria-label="Remove">×</button></div>';
+        "</div>" + sel + '<div class="sz">' + size(x.file.size) + '</div><button type="button" class="x" data-x="' + i + '" aria-label="Remove ' + esc(x.file.name).replace(/"/g, "&quot;") + '">×</button></div>';
     }).join("");
     document.querySelectorAll("[data-x]").forEach(function (b) { b.addEventListener("click", function () { st.files.splice(+b.getAttribute("data-x"), 1); render(); save(); }); });
     document.querySelectorAll(".chip-role").forEach(function (s) { s.addEventListener("change", function () { st.files[+s.getAttribute("data-i")].pdfRole = s.value; render(); }); });
 
-    $("sugg").innerHTML = st.suggestions.map(function (s) {
-      return '<label class="sg"><input type="checkbox" data-k="' + esc(s.key) + '"' + (st.picked[s.key] ? " checked" : "") + '><span class="v idc">' + esc(s.id) + '</span><span class="d">' + esc(s.description) +
-        (s.suggestedMain ? ' <span class="tag">Likely headline</span>' : "") + '</span><span class="v">' + esc(s.b + s.stars) + " (" + esc(s.se) + ')</span><span class="v">' + (s.n ? "N " + esc(s.n) : "") + "</span></label>";
-    }).join("");
-    document.querySelectorAll("#sugg input").forEach(function (c) { c.addEventListener("change", function () { st.picked[c.getAttribute("data-k")] = c.checked; }); });
+    var active = document.activeElement, keep = active && active.getAttribute && active.getAttribute("data-e");
+    if (!keep) {   // do not redraw the list while someone is typing in it
+      $("sugg").innerHTML = st.suggestions.map(function (s) {
+        var on = st.picked[s.key], w = (s.warnings || []).join("; ");
+        return '<div class="sg-wrap"><label class="sg"><input type="checkbox" data-k="' + esc(s.key).replace(/"/g, "&quot;") + '"' + (on ? " checked" : "") + '><span class="v idc">' + esc(s.id) + '</span><span class="d">' + esc(s.description) +
+          (s.suggestedMain ? ' <span class="tag">Likely headline</span>' : "") + (w ? '<span class="warn">Check: ' + esc(w) + "</span>" : "") + '</span><span class="v">' + esc(s.b + s.stars) + " " + (s.se ? "(" + esc(s.se) + ")" : "[" + esc(s.ci_low) + ", " + esc(s.ci_high) + "]") + '</span><span class="v">' + (s.n ? "N " + esc(s.n) : "") + "</span></label>" +
+          (on ? '<div class="pick-edit">' + [["variable", "Variable name in the code", s.label], ["outcome", "Outcome name in the code", s.outcome]].map(function (f) {
+            return "<label>" + f[1] + '<input class="field-in" autocapitalize="off" spellcheck="false" data-e="' + f[0] + '" data-key="' + esc(s.key).replace(/"/g, "&quot;") + '" value="' + esc(s[f[0] + "Code"] == null ? "" : s[f[0] + "Code"]).replace(/"/g, "&quot;") + '" placeholder="' + esc(f[2] ? "paper: " + f[2] : "optional").replace(/"/g, "&quot;") + '"></label>'; }).join("") + "</div>" : "") + "</div>";
+      }).join("");
+      document.querySelectorAll("#sugg input[type=checkbox]").forEach(function (c) { c.addEventListener("change", function () {
+        var k = c.getAttribute("data-k"); st.picked[k] = c.checked; render();
+        document.querySelectorAll("#sugg input[type=checkbox]").forEach(function (x) { if (x.getAttribute("data-k") === k) x.focus(); }); }); });
+      document.querySelectorAll("#sugg [data-e]").forEach(function (i) { i.addEventListener("input", function () {
+        st.suggestions.forEach(function (s) { if (s.key === i.getAttribute("data-key")) s[i.getAttribute("data-e") + "Code"] = i.value; }); }); });
+    }
+    var nf = st.files.length, np = st.suggestions.filter(function (s) { return st.picked[s.key]; }).length + ($("paste").value || "").split(/\n/).filter(function (l) { return l.trim() && !/^id\s*[,\t]/i.test(l); }).length;
+    $("sum").textContent = "You are sending: " + (nf ? nf + (nf === 1 ? " file" : " files") : "links only") + ", " + (np ? np + (np === 1 ? " chosen estimate" : " chosen estimates") : "no chosen estimates (they will be read from the tables)") + "." + (st.fileNote ? " " + st.fileNote : "");
 
     var p = problems();
     $("go").disabled = st.busy;
@@ -256,14 +275,16 @@
     dfs.forEach(function (x) { zip.file(x.path, x.file); });
     return zip.generateAsync({ type: "blob", compression: "DEFLATE" }).then(function (b) { return { name: "data-and-code.zip", blob: b }; });
   }
+  var COLS = ["id", "description", "b", "se", "n", "main", "outcome", "variable", "table", "column", "page", "stars", "ci_low", "ci_high", "source", "extraction_notes"];
+  function cell(v) { v = String(v == null ? "" : v).replace(/[\r\n]+/g, " "); return /[",]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   function claimsCsv() {
     var rows = st.suggestions.filter(function (s) { return st.picked[s.key]; }).map(function (s) {
-      return [s.id, '"' + s.description.replace(/"/g, "'") + '"', s.b, s.se, s.n || "", s.suggestedMain ? "true" : "false"].join(",");
+      return [s.id, s.description, s.b, s.se, s.n, s.suggestedMain ? "true" : "false", s.outcomeCode || s.outcome, s.variableCode || s.label, s.table, s.heads ? s.col : "", s.page, s.stars, s.ci_low, s.ci_high, "pdf_tables", (s.warnings || []).join("; ")].map(cell).join(",");
     });
     var typed = ($("paste").value || "").trim().split(/\r?\n/).filter(function (l) { return l.trim() && !/^id\s*[,\t]/i.test(l); })
       .map(function (l) { return l.indexOf("\t") >= 0 ? l.split("\t").map(function (c) { c = c.trim(); return /,/.test(c) ? '"' + c + '"' : c; }).join(",") : l; });
     rows = rows.concat(typed);
-    return rows.length ? "id,description,b,se,n,main\n" + rows.join("\n") : "";
+    return rows.length ? COLS.join(",") + "\n" + rows.join("\n") : "";
   }
   function send() {
     st.tried = true;
@@ -289,7 +310,7 @@
         title: $("title").value.trim(), authors: $("authors").value.trim(), journal: $("journal").value.trim(), doi: st.doi,
         field: (st.meta || {}).field || "", relationship: $("mine").checked ? "I am an author" : "Not stated",
         package: refs.pkg || st.link.trim() || st.pick, paper: refs.paper || st.oaPdf || "",
-        supplement: refs.supp.join("\n"), claims: claimsCsv(), notes: $("notes").value.trim(), website: $("website").value, rid: id
+        supplement: refs.supp.join("\n"), claims: claimsCsv(), notes: $("notes").value.trim(), external_ai: $("ext-ai").checked ? "yes" : "no", website: $("website").value, rid: id
       };
       return fetch(API + "/api/submit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
         .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "could not send"); return j; }); });
@@ -322,6 +343,9 @@
     $("q").addEventListener("input", function () { clearTimeout(lookTimer); lookTimer = setTimeout(lookup, 400); save(); });
     $("q").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); lookup(); } });
     $("find").addEventListener("click", lookup);
+    $("paste").addEventListener("input", render);
+    window.addEventListener("offline", function () { $("send-error").textContent = "You are offline. Your entries are kept; send them when the connection is back."; });
+    window.addEventListener("online", function () { $("send-error").textContent = ""; health(); });
     $("link").addEventListener("input", function () { st.link = $("link").value; render(); save(); });
     ["title", "authors", "journal"].forEach(function (k) { $(k).addEventListener("input", function () { $(k).setAttribute("data-touched", "1"); render(); save(); }); });
     var dz = $("drop");

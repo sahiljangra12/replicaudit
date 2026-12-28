@@ -85,6 +85,8 @@ def normalise(row: dict, paper: dict | None = None) -> dict:
     p = parse(c["b"])
     if p and p.stars and not c["stars"]:
         c["stars"] = p.stars
+    if p and p.stars:  # keep the marks in one place only
+        c["b"] = re.sub(r"[*\u2217\u2020+]+$", "", c["b"].strip()).strip()
     if c["coefficient_type"]:
         t = c["coefficient_type"].lower().replace(" ", "_").replace("-", "_")
         c["coefficient_type"] = {"or": "odds_ratio", "hr": "hazard_ratio", "rr": "risk_ratio",

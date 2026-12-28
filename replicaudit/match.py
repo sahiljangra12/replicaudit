@@ -59,6 +59,8 @@ def identity(claim: dict, e: Estimate, outcomes: set, terms: set) -> dict:
         elif not same:
             lab = "mismatch"
     out["label"] = lab
+    want, have = formula_key(claim.get("specification")), formula_key(m.formula)
+    out["specification"] = "unknown" if not want or not have else "match" if want == have else "mismatch"
     for f, have in (("fixed_effects", m.fixed_effects), ("cluster", m.cluster), ("sample", m.subset)):
         want = claim.get(f)
         if not want or not have:
@@ -67,6 +69,19 @@ def identity(claim: dict, e: Estimate, outcomes: set, terms: set) -> dict:
             out[f] = "match" if _set(want) == _set(have) else "unknown"
     out["weights"] = "mismatch" if claim.get("weights") and str(claim["weights"]).lower() in ("none", "unweighted", "no") and m.weights else "unknown"
     return out
+
+
+def formula_key(s):
+    """(outcome, set of terms) of a formula such as y ~ x * z; None for text that is not a formula."""
+    if not s or str(s).count("~") != 1:
+        return None
+    lhs, rhs = str(s).split("~")
+    terms = set()
+    for t in re.split(r"\+(?![^()]*\))", rhs):
+        parts = [name_key(x) for x in re.split(r"\*(?![^()]*\))", t) if x.strip() and x.strip() != "1"]
+        for mask in range(1, 1 << len(parts)):
+            terms.add(frozenset().union(*(p for i, p in enumerate(parts) if mask >> i & 1 and p)))
+    return name_key(lhs), frozenset(terms)
 
 
 def _plain(s):
@@ -150,7 +165,7 @@ def _same_model(a: dict, b: dict) -> bool:
         mx, my = x.model, y.model
         for f in ("outcome", "n", "formula", "model_id", "table", "column", "weights", "subset", "data"):
             u, v = getattr(mx, f), getattr(my, f)
-            if u and v and _plain(u) != _plain(v):
+            if u and v and (formula_key(u) != formula_key(v) if f == "formula" else _plain(u) != _plain(v)):
                 return False
             if f in ("weights", "subset") and mx.reader == my.reader != "tidy table" and bool(u) != bool(v):
                 return False  # the same program prints a subset or weights when there are any
@@ -192,7 +207,7 @@ def candidates(claim: dict, ests: list[Estimate]) -> list[dict]:
 def narrow(good: list[dict]) -> list[dict]:
     """Use what the claim states about its model (label, estimator, effects, sample, N) to tell apart several
     models of the same outcome. The coefficient and its standard error are never used here."""
-    for f in ("label", "estimator", "fixed_effects", "cluster", "sample"):
+    for f in ("label", "specification", "estimator", "fixed_effects", "cluster", "sample"):
         hit = [c for c in good if c["identity"][f] == "match"]
         good = hit or good
     if len(good) > 1:
@@ -278,7 +293,7 @@ def decide(claim: dict, ests: list[Estimate], texts: dict[str, str], execution: 
                    ["Choosing the model whose number matches would be choosing the answer by the answer."])
     # the claimed variable and outcome exist, but the model differs in a known way
     near = [c for c in cands if c["identity"]["variable"] == "match" and c["identity"]["outcome"] == "match"
-            and "mismatch" in (c["identity"]["estimator"], c["identity"]["weights"])]
+            and "mismatch" in (c["identity"]["estimator"], c["identity"]["weights"], c["identity"]["specification"])]
     if near or (wrong_model and not match):
         c = (near or wrong_model)[0]
         bad = [k for k, v in c["identity"].items() if v == "mismatch"]
