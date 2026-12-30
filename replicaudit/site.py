@@ -66,7 +66,7 @@ def page(title, body, depth=0, active="", desc="", extra_js="", body_attrs=""):
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>{E(title)} — ReplicAudit</title>
 <meta name="description" content="{d}"><meta property="og:title" content="{E(title)} — ReplicAudit">
-<meta property="og:description" content="{d}"><meta property="og:image" content="https://sahiljangra12.github.io/assets/social/projects/replicaudit.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://sahiljangra12.github.io/assets/social/projects/replicaudit.jpg"><meta name="theme-color" content="#f5f5f7">
+<meta property="og:description" content="{d}"><meta property="og:image" content="https://sahillab.com/assets/social/projects/replicaudit.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://sahillab.com/assets/social/projects/replicaudit.jpg"><meta name="theme-color" content="#f5f5f7">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10.5' fill='%231d1d1f'/%3E%3Cpath d='M7.2 12.4l3.1 3.1 6.5-7' stroke='%23fff' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="{up}style.css?v=30"><script src="{up}site.js"></script>{extra_js}</head>
 <body{body_attrs}>
@@ -763,6 +763,29 @@ def version_assets(out: Path):
             p.write_text(new, encoding="utf-8")
 
 
+def write_search_metadata(out, audits):
+    """Use the same public status policy as the audit registry."""
+    from urllib.parse import quote
+
+    pages = ["index.html", "methods.html", "policy.html", "submit.html"]
+    pages.extend(f"audits/{a['slug']}/index.html" for a in audits
+                 if a["sub"].get("status") in PUBLIC)
+    locations = []
+    for rel in sorted(set(pages)):
+        url = E(SITE_URL + "/" + quote(rel.removesuffix("index.html")))
+        path = out / rel
+        tags = (f'<link rel="canonical" href="{url}">\n'
+                f'<meta property="og:url" content="{url}">\n'
+                '<meta property="og:type" content="website">\n')
+        page_html = path.read_text(encoding="utf-8")
+        path.write_text(page_html.replace("</head>", tags + "</head>", 1), encoding="utf-8")
+        locations.append(f"  <url><loc>{url}</loc></url>")
+    (out / "sitemap.xml").write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + "\n".join(locations) + "\n</urlset>\n", encoding="utf-8")
+
+
 def build_site(audits_dir="audits", out="_site", include_drafts=False, static_dir=None, pdf=True, demo_dir=None):
     out = Path(out)
     if out.exists():
@@ -815,6 +838,7 @@ def build_site(audits_dir="audits", out="_site", include_drafts=False, static_di
     (out / "audits.json").write_text(json.dumps([{"doi": (x["sub"].get("doi") or "").lower().replace("https://doi.org/", ""), "slug": x["slug"], "title": x["sub"].get("title"),
                                                   "status": x["sub"].get("status")} for x in audits if x["sub"].get("status") in PUBLIC]))
     (out / "index.html").write_text(index_page(audits, (demo / "audit.json").exists()), encoding="utf-8")
+    write_search_metadata(out, audits)
     version_assets(out)
     (out / ".nojekyll").write_text("")
     return out
