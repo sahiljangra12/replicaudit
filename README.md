@@ -94,7 +94,7 @@ netlify/       intake function                tools/   PDF table reader, encrypt
 audits/        one folder per audit           docs/    documentation
 ```
 
-More: [deployment](docs/DEPLOYMENT.md) · [rollback](docs/ROLLBACK.md) · [costs](docs/COST_MODEL.md) · [findings of the December 2026 audit](docs/AUDIT_FINDINGS.md) · [changelog](docs/CHANGELOG.md)
+More: [deployment](docs/DEPLOYMENT.md) · [rollback](docs/ROLLBACK.md) · [costs](docs/COST_MODEL.md) · [findings of the December 2026 audit](docs/AUDIT_FINDINGS.md) · [contract for Data AI Studio](docs/STUDIO_CONTRACT.md) · [changelog](docs/CHANGELOG.md)
 
 ## Licence
 

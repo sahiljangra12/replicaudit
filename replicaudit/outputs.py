@@ -72,8 +72,8 @@ class Estimate:
 _COLS = [
     ("b", r"Estimate|Coefficients?|coef\.?|Coef\.|Parameter"),
     ("skip", r"exp\(-?coef\)"),
-    ("robust_se", r"[Rr]obust se|Robust std\. err\."),
-    ("se", r"Std\.? ?[Ee]rror|std\.? err\.?|Std\. Err\.|se\(coef\)|S\.E\."),
+    ("robust_se", r"[Rr]obust se|Robust [Ss]td\. [Ee]rr\."),
+    ("se", r"Std\.? ?[Ee]rror|[Ss]td\.? [Ee]rr\.?|se\(coef\)|S\.E\."),
     ("stat_t", r"t[ -]?value|T-stat|t-stat|\bt\b"),
     ("stat_z", r"z[ -]?value|\bz\b"),
     ("p", r"Pr\(>\|[tz]\|\)|P>\|[tz]\||p[.-]?value|P-value|\bp\b"),

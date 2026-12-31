@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.0, 30 December 2026
+
+**Added**
+- `replicaudit/studio`: the engine behind one versioned contract (1.0.0), for programs that run it on the reader's own device. Data AI Studio uses it. See [STUDIO_CONTRACT](STUDIO_CONTRACT.md). The public website and its workflows do not use it.
+- An independent refit of a described model by two separate calculations, a fixed list of robustness checks, tables from HTML, LaTeX, Word and Markdown, and reports in more formats.
+- Execution classes G (original Stata commands run by a Stata-compatible interpreter, not by Stata) and H (model fitted again from its description). Neither can give "Reproduced". The public site does not produce them.
+- `benchmarks/real`: rules and a scorer for real papers. The set is empty; validation is pending.
+
+**Fixed**
+- The header `Std. err.` of Stata 17 and later was not recognised, so those tables were not read as models.
+
+**Unchanged**
+- Verdicts, tolerances, the public registry, its history and its workflows. Benchmark rates are the same as before.
+
 ## 0.3.2, 28 December 2026
 
 - The AI reconstruction runs with the free model. ReplicAudit now writes the setup code itself (imports, opening files, fitting common regressions, printing the result), and a package with one data file needs no AI for the data step.
