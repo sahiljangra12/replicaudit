@@ -27,3 +27,13 @@ Two people read each claim from the paper and the authors' own output, without s
 ## Scoring
 
 `python -m benchmarks.real` checks the entries and prints rates with 95% Wilson intervals. False reproductions come first: they are the error that matters most. With fewer than the target number of packages the output says "pending".
+
+## Reading pilot, 30 December 2026
+
+This is **not** part of the benchmark and gives no accuracy. No code was run and no number of a paper was compared. It asks one question: can ReplicAudit read packages as people really publish them?
+
+- **Rule, set before any package was opened:** GitHub search "replication package paper"; licence MIT, CC0 or CC BY 4.0; R, Python, Stata or Jupyter; no fork; at most 30 MB; the first 10 of each language by stars. The search gave 33 packages ([list](reading_pilot.tsv)). Many are from software engineering, so they do not stand for economics.
+- **Result:** all 33 were read without an error.
+- **Found and fixed:** 275 files were reported as not found. 85 of them were not files at all: patterns such as `*.json`, pieces of names, Stata options read as names (`clear.dta`), words in comments. 34 helper files such as `__init__.py` were listed as analyses. After the fix: 190 and 0.
+- These packages were used to write the fix, so they can only count as development cases from now on.
+- Most packages leave their data elsewhere (a database, Zenodo, a folder on the author's computer). "Data unavailable" will be a common and correct answer.

@@ -472,3 +472,30 @@ def test_real_paper_benchmark_scorer():
     assert s["false_reproduction"]["count"] == 1 and s["false_reproduction"]["of"] == 1
     assert s["missed_reproduction"]["count"] == 1 and s["missed_reproduction"]["of"] == 2      # one that was not run is not left out
     assert problems({"target": 50, "packages": [{**p, "readers": ["a", "a"]}]})
+
+
+def test_file_names_as_real_packages_write_them(tmp_path):
+    """Seen in published packages: patterns, pieces of names, options and prose must not be reported as missing files."""
+    from replicaudit.studio.package import plan
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg/__init__.py").write_text("")
+    (tmp_path / "setup.py").write_text("from setuptools import setup\nsetup(name='x')\n")
+    (tmp_path / "run.py").write_text("import glob, pandas as pd\nglob.glob('*.json')\nn = 'a' + '_full.json'\nopen(f'{n}.csv')\npd.read_csv('real_gap.csv')\npat = '\\\\d'\n")
+    (tmp_path / "a.do").write_text("""/* use itself as control */
+use $D/first.dta , clear
+use id wage using "second.dta", clear
+use third if year > 2000, clear
+use "$D/$name.dta", clear
+merge 1:1 id
+merge m:1 firm using firms, keep(match) nogen // B1
+append using "more.dta"
+import excel using "sheet.xlsx", firstrow clear
+import delimited fourth.csv, clear
+save out, replace
+""")
+    p = plan(tmp_path)
+    assert p["files_not_found"] == sorted(["$D/first.dta", "firms.dta", "fourth.csv", "more.dta", "real_gap.csv", "second.dta", "sheet.xlsx", "third.dta"])
+    assert [x for s in p["stages"] for x in s["scripts"]] in (["a.do", "run.py"], ["run.py", "a.do"])
+    assert set(p["run_by_others"]) == {"pkg/__init__.py", "setup.py"}
+    assert any("put together while the code runs" in n for n in p["notes"])
+    assert p["scripts"]["a.do"]["writes"] == ["out.dta"]
