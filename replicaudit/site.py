@@ -68,7 +68,7 @@ def page(title, body, depth=0, active="", desc="", extra_js="", body_attrs=""):
 <meta name="description" content="{d}"><meta property="og:title" content="{E(title)} — ReplicAudit">
 <meta property="og:description" content="{d}"><meta property="og:image" content="https://sahillab.com/assets/social/projects/replicaudit.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://sahillab.com/assets/social/projects/replicaudit.jpg"><meta name="theme-color" content="#f5f5f7">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10.5' fill='%231d1d1f'/%3E%3Cpath d='M7.2 12.4l3.1 3.1 6.5-7' stroke='%23fff' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="{up}style.css?v=30"><script src="{up}site.js"></script>{extra_js}</head>
+<link rel="stylesheet" href="{up}style.css?v=32"><script src="{up}site.js"></script>{extra_js}</head>
 <body{body_attrs}>
 <a class="skip" href="#main">Skip to the content</a>
 <nav class="nav" aria-label="Main"><div class="wrap"><a class="brand" href="{up}index.html">{LOGO}ReplicAudit</a>
@@ -445,7 +445,7 @@ def audit_page(a):
             g = r["got"]
             pb = f"{E(str(r['b']))}{E(r['stars'])}" + (f"<div class='sub'>({E(str(r['se']))})</div>" if r["se"] else "")
             mine = f"{fmt(g.get('b'), r['b'])}<div class='sub'>({fmt(g.get('se'), r['se'])})</div>" if g.get("b") is not None else "—"
-            head = ' <span class="pill t-info" style="padding:2px 8px;font-size:11px">Headline</span>' if r["main"] else ""
+            head = ' <span class="pill t-info" style="padding:2px 8px;font-size:12px">Headline</span>' if r["main"] else ""
             body.append(f"<tr id='{E(r['id'])}'><td class='mono'>{E(r['id'])}</td><td class='desc'>{E(r['description'])}{head}</td>"
                         f"<td class='n' data-l='Paper'>{pb}</td><td class='n' data-l='Computed'>{mine}</td><td class='n' data-l='N paper / computed'>{count(r['n'])}<div class='sub'>{count(g.get('n'))}</div></td>"
                         f"<td>{pill(r['verdict'])}<div class='sub'>{E(r['how'])}</div></td>"

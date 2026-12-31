@@ -28,7 +28,10 @@ def build_report(run_dir: str | Path) -> Path:
     n = counts(rs)
     title = st.get("title") or Path(st["package"]).name
     h = [f"<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><title>Replication audit \u2014 {E(title)}</title>",
-         f"<meta name='viewport' content='width=device-width,initial-scale=1'><style>{CSS}</style></head><body><main>",
+         f"<meta name='viewport' content='width=device-width,initial-scale=1'>"
+         f"<meta name='description' content='Replication audit report for {E(title)}.'><meta property='og:title' content='Replication audit: {E(title)}'>"
+         f"<meta property='og:description' content='What was checked, what matched the paper and what did not.'><meta property='og:image' content='https://sahillab.com/assets/social/projects/replicaudit.jpg'>"
+         f"<meta name='twitter:card' content='summary_large_image'><style>{CSS}</style></head><body><main>",
          f"<h1>Replication audit</h1><div class='muted'>{E(title)} \u00b7 audit {E(st.get('audit_id') or 'v1')} \u00b7 methodology {E(st.get('methodology_version') or '1')}"
          f" \u00b7 AI: {E(st['backend'])} \u00b7 {E(st.get('started', ''))}</div>"]
     if st.get("note"):
