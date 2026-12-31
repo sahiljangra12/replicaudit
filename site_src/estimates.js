@@ -182,6 +182,13 @@
     });
   }
 
+  // The same finder on words whose places are known already, such as those of text recognition: [{page, items: [{str, x, y, w, h}]}], y upwards.
+  function fromItems(pages, opts) {
+    var all = [], state = {};
+    pages.forEach(function (p) { all = all.concat(analysePage(linesOf(p.items), state, p.page, (opts || {}).source || "PDF")); });
+    return finish(all);
+  }
+
   // Full text of a PDF (used to find data/code links such as Zenodo, Dataverse, OSF or GitHub addresses).
   function textOf(buf, maxPages) {
     var lib = window.pdfjsLib;
@@ -205,5 +212,5 @@
     return out;
   }
 
-  window.RAEstimates = { fromArrayBuffer: fromArrayBuffer, textOf: textOf, repoLinks: repoLinks };
+  window.RAEstimates = { fromArrayBuffer: fromArrayBuffer, fromItems: fromItems, textOf: textOf, repoLinks: repoLinks };
 })();

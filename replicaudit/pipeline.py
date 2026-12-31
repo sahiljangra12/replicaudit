@@ -284,8 +284,8 @@ class Audit:
 
     def replay(self, res, tmp, t_end):
         """Code that draws random numbers without a seed is run a second time, to see whether its estimates move."""
-        from .match import decide
-        from .outputs import load_texts, read_all
+        from .match import second_run
+        from .outputs import load_texts
         from .runcode import run_package
 
         first = sum(r.get("seconds") or 0 for r in res["ran"])
@@ -296,22 +296,7 @@ class Audit:
             shutil.copytree(self.package_dir, tmp / "pkg", symlinks=True)
             again = self.out / "authors_run_2"
             run_package(tmp / "pkg", again, timeout=int(t_end - time.time()), do_install=False)
-            texts = load_texts(again)
-            ests, moved = read_all(texts), []
-            for c in self.claims:
-                sel = c["compare"].get("selected")
-                if not sel:
-                    continue
-                new = decide(c, ests, texts, res.get("execution", "A")).get("selected") or {}
-                if (sel.get("b"), sel.get("se")) != (new.get("b"), new.get("se")):
-                    moved.append(c["id"])
-                    c["compare"]["second_run"] = {"b": new.get("b"), "se": new.get("se")}
-                    if c["compare"]["verdict"] in ("reproduced", "reproduced_tolerance", "discrepancy", "direction_differs", "partial"):
-                        c["compare"]["verdict_before_replay"] = c["compare"]["verdict"]
-                        c["compare"]["verdict"] = "human_review"
-                        c["compare"]["explanation"].update(
-                            differs="The code draws random numbers without a seed, and a second run gave a different estimate.",
-                            action="Judge whether the reported value lies within the spread of repeated runs.")
+            moved = second_run(self.claims, load_texts(again), res.get("execution", "A"))
             shutil.rmtree(again, ignore_errors=True)
             res["replay"] = {"done": True, "changed": moved}
         if not res["replay"]["done"]:
@@ -332,23 +317,13 @@ class Audit:
     def shipped_output(self):
         """Logs that came with the package. They show what the authors obtained, but nothing was run, so the most
         they can support is "number found"."""
-        from .match import decide
-        from .outputs import read_all
+        from .match import SHIPPED, shipped
 
-        open_claims = [c for c in self.claims if c["compare"]["verdict"] in UNRESOLVED]
         texts = {}
-        for p in sorted(self.package_dir.rglob("*")) if open_claims else []:
-            if p.is_file() and not p.is_symlink() and p.suffix.lower() in (".log", ".smcl", ".out", ".rout", ".lst") and p.stat().st_size < 5_000_000:
-                t = p.read_text(errors="replace")
-                texts[p.relative_to(self.package_dir).as_posix()] = re.sub(r"\{[^{}\n]*\}", "", t) if p.suffix.lower() == ".smcl" else t
-        if not texts:
-            return
-        ests = read_all({f + ("" if f.endswith((".log", ".out", ".rout")) else ".log"): t for f, t in texts.items()})
-        for c in open_claims:
-            r = decide(c, ests, texts, "F")
-            if r["verdict"] not in UNRESOLVED:
-                r["explanation"]["uncertainty"].append("This comes from output the authors supplied. " + (c["compare"].get("explanation") or {}).get("observed", ""))
-                c["original_run"], c["compare"] = c["compare"], {**r, "method": "shipped_output"}
+        for p in sorted(self.package_dir.rglob("*")) if any(c["compare"]["verdict"] in UNRESOLVED for c in self.claims) else []:
+            if p.is_file() and not p.is_symlink() and p.suffix.lower() in SHIPPED and p.stat().st_size < 5_000_000:
+                texts[p.relative_to(self.package_dir).as_posix()] = p.read_text(errors="replace")
+        shipped(self.claims, texts)
 
     def get_claims(self):
         if self.claims_path:

@@ -402,7 +402,7 @@ def _judge(claim, c, execution, res, out):
     if num["se"] == num["ci"] == num["n"] == "not reported":
         return out("numeric_only", seen, "Only a coefficient was reported, which is too little to confirm the estimate.", "Add the standard error or sample size from the paper.", unsure)
     if execution not in CAN_REPRODUCE:
-        v = "reconstruction_only" if execution in ("C", "D", "E") else "numeric_only"
+        v = "reconstruction_only" if execution in ("C", "D", "E", "G", "H") else "numeric_only"
         return out(v, seen, "The numbers agree, but they do not come from running the authors' code.", act, unsure)
     return out("reproduced", seen, "", act, unsure)
 
@@ -436,3 +436,45 @@ def match_claims(claims: list[dict], run_dir: Path, execution="A", run=None) -> 
     for c in claims:
         c["compare"] = {**decide(c, ests, texts, execution, run), "method": "authors_code"}
     return {"files_read": len(texts), "coefficients_read": len(ests), "models_read": len({id(e.model) for e in ests})}
+
+
+MOVES = ("reproduced", "reproduced_tolerance", "discrepancy", "direction_differs", "partial")
+
+
+def second_run(claims: list[dict], texts: dict[str, str], execution="A") -> list[str]:
+    """The code drew random numbers without a seed and was run again. Estimates that moved are sent to a person."""
+    ests, moved = read_all(texts), []
+    for c in claims:
+        sel = c["compare"].get("selected")
+        if not sel:
+            continue
+        new = decide(c, ests, texts, execution).get("selected") or {}
+        if (sel.get("b"), sel.get("se")) != (new.get("b"), new.get("se")):
+            moved.append(c["id"])
+            c["compare"]["second_run"] = {"b": new.get("b"), "se": new.get("se")}
+            if c["compare"]["verdict"] in MOVES:
+                c["compare"]["verdict_before_replay"] = c["compare"]["verdict"]
+                c["compare"]["verdict"] = "human_review"
+                c["compare"]["explanation"].update(
+                    differs="The code draws random numbers without a seed, and a second run gave a different estimate.",
+                    action="Judge whether the reported value lies within the spread of repeated runs.")
+    return moved
+
+
+SHIPPED = (".log", ".smcl", ".out", ".rout", ".lst")
+
+
+def shipped(claims: list[dict], texts: dict[str, str]) -> None:
+    """Logs that came with the package, for claims that are still open. Nothing was run, so the most they can support
+    is "number found"."""
+    from .verdicts import UNRESOLVED
+    open_claims = [c for c in claims if c["compare"]["verdict"] in UNRESOLVED]
+    if not texts or not open_claims:
+        return
+    texts = {f: re.sub(r"\{[^{}\n]*\}", "", t) if f.lower().endswith(".smcl") else t for f, t in texts.items()}
+    ests = read_all({f + ("" if f.endswith((".log", ".out", ".rout")) else ".log"): t for f, t in texts.items()})
+    for c in open_claims:
+        r = decide(c, ests, texts, "F")
+        if r["verdict"] not in UNRESOLVED:
+            r["explanation"]["uncertainty"].append("This comes from output the authors supplied. " + (c["compare"].get("explanation") or {}).get("observed", ""))
+            c["original_run"], c["compare"] = c["compare"], {**r, "method": "shipped_output"}

@@ -571,7 +571,7 @@ METHODS_TOC = [("scope", "Scope"), ("provenance", "Provenance"), ("claims", "Cla
 def methods_body():
     from .methods import LEVELS, REGISTRY
     vs = "".join(f'<tr><td>{pill(k)}</td><td>{E(v[1])}</td></tr>' for k, v in VERDICTS.items())
-    ex = "".join(f"<li><b>{k}.</b> {E(v)}.</li>" for k, v in EXECUTION.items())
+    ex = "".join(f"<li><b>{k}.</b> {E(v)}.</li>" for k, v in EXECUTION.items() if k <= "F")  # G and H are used by Data AI Studio only
     sup = "".join(f'<tr><td><b style="font-weight:600">{E(LEVELS[lv])}</b></td><td>{E(", ".join(m["name"] for m in REGISTRY if m["level"] == lv))}</td></tr>' for lv in LEVELS)
     return METHODS.replace("%VERDICTS%", vs).replace("%EXECUTION%", ex).replace("%SUPPORT%", sup).replace("%REPO%", REPO)
 

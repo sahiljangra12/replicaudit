@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "17 5 * * 0"   # weekly, so that a new version of a dependency that changes a result is seen
 
 permissions:
   contents: read
@@ -32,6 +34,14 @@ jobs:
         run: python -m pytest -q -rs tests
       - name: Benchmark (fails on any incorrect "reproduced")
         run: python -m benchmarks.run --out "$RUNNER_TEMP/benchmark.json"
+      - name: Real papers (says "pending" until the set is filled) and the studio bundle
+        run: |
+          python -m benchmarks.real
+          python tools/build_studio_bundle.py "$RUNNER_TEMP/bundle"
+          python tools/build_studio_bundle.py --check "$RUNNER_TEMP/bundle"
+      - name: Known weaknesses in the dependencies (reported, does not block)
+        continue-on-error: true
+        run: pip install --quiet pip-audit && pip-audit -r requirements.txt
       - name: Report typesetting
         run: |
           sudo apt-get update -q

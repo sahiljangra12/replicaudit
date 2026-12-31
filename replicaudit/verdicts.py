@@ -50,8 +50,10 @@ EXECUTION = {
     "D": "Analysis rebuilt independently by a person",
     "E": "Analysis rebuilt with AI assistance",
     "F": "Number found in shipped output; no code was run",
+    "G": "Original Stata commands, run by a Stata-compatible interpreter, not by Stata",
+    "H": "Model fitted again from its description by an independent implementation",
 }
-CAN_REPRODUCE = ("A", "B")  # C to F can never carry an unqualified "reproduced"
+CAN_REPRODUCE = ("A", "B")  # C to H can never carry an unqualified "reproduced"
 
 
 def label(v):

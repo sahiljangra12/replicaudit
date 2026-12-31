@@ -32,6 +32,12 @@ One model left: the numbers decide. Several left: "Ambiguous", and all are liste
 
 A to F, see [VERDICT_DEFINITIONS](VERDICT_DEFINITIONS.md). Only A and B can be "Reproduced".
 
+Data AI Studio can also produce two classes that this site does not. G: original Stata commands run by a Stata-compatible interpreter, which is not Stata. H: a model fitted again from its description. Both can say at most that an independent implementation agrees. When a refit disagrees, the finding goes to a person: the description may be incomplete, so it is not a discrepancy of the paper.
+
+### Independent refit (class H)
+
+A person confirms the specification first; a missing choice (such as the kind of standard error) is asked, never filled in. Every model is fitted by two separate calculations, one from statsmodels or SciPy and one from the formula. If they disagree, no result is given. The comparison uses the rounding of the printed number, and tolerances are never widened. For the standard error, the estimators that would have given the printed value are listed.
+
 ## AI
 
 - Reads estimates from text only if no list and no readable tables exist. A number that is not printed in the paper is dropped.
