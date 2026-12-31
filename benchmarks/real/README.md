@@ -37,3 +37,13 @@ This is **not** part of the benchmark and gives no accuracy. No code was run and
 - **Found and fixed:** 275 files were reported as not found. 85 of them were not files at all: patterns such as `*.json`, pieces of names, Stata options read as names (`clear.dta`), words in comments. 34 helper files such as `__init__.py` were listed as analyses. After the fix: 190 and 0.
 - These packages were used to write the fix, so they can only count as development cases from now on.
 - Most packages leave their data elsewhere (a database, Zenodo, a folder on the author's computer). "Data unavailable" will be a common and correct answer.
+
+## First ten papers, chosen 31 December 2026
+
+[The list](first_ten.tsv). No number has been read and no code has been run yet, so nothing is in `packages.json`.
+
+- **Rule, set before any package was opened:** eight GitHub searches for replication packages; R, Python, Stata or HTML; licence MIT, CC0, CC BY 4.0, GPL-3.0, Apache-2.0 or BSD-3; no fork; at most 60 MB. Kept if there is a data file, an R or Python script that fits a regression, and at most two files that the scripts name but the package lacks. Order: stars, then name. Then the first ten that belong to a published paper in social science, economics or the environment.
+- 118 packages were found, 22 passed. Left out by hand: working papers, theses, class exercises, papers from other fields, and one simulation study without a regression table.
+- **What each reader copies:** the first three coefficients, without the constant, in the first column of the first regression table of the main text. Papers without such a table stay in the list and are counted.
+- The rule asks for data in the package, so these papers are easier than average. A rate from them will not hold for papers in general.
+- Ten papers are a pilot. The target stays at 50.
