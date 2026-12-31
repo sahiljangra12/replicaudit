@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1, 30 December 2026
+
+Found by reading 33 published packages (`benchmarks/real`). Only Data AI Studio uses this part.
+- Patterns, pieces of names, Stata options and words in comments are no longer reported as missing files. Names that are put together while the code runs are counted in a note.
+- Files behind `using` in Stata are found. `__init__.py`, `setup.py` and `conftest.py` are not run as analyses.
+
 ## 0.4.0, 30 December 2026
 
 **Added**

@@ -86,9 +86,33 @@ _STR = re.compile(rf"""["']([^"'\n]*?\.{_EXT})["']""", re.I)
 _WRITE = re.compile(r"(?:to_\w+|write[\w.]*|saveRDS|save|fwrite|dump|sink|outsheet|export)\s*[( ]", re.I)
 
 
+_BUILT = re.compile(r"[*?{}$`%\[\]<>|]|^[._-]*\.\w+$|^[._-]")      # part of a name, or a pattern: the whole name exists only while the code runs
+_HELPERS = {"__init__.py", "setup.py", "conftest.py"}                  # Python's own plumbing, never an analysis
+_STATA_FILE = re.compile(rf"""^(?:"([^"]+)"|([\w$./\\:~-]+\.{_EXT})\b|([\w$./\\:~-]+))\s*(?:,|$|if\b|in\b|sheet|cellrange)""", re.I)
+
+
+def _stata_file(cmd: str, rest: str) -> str | None:
+    """The file of a Stata command. After merge, append and joinby it stands behind "using"; a bare word elsewhere is no file."""
+    cmd, rest = cmd.lower(), re.sub(r"\s//.*$", "", rest).strip()
+    m = re.search(r"\busing\s+(.*)$", rest, re.I)
+    if m:
+        rest = m.group(1)
+    elif cmd in ("merge", "append", "joinby", "insheet", "outsheet"):
+        return None
+    elif cmd in ("import", "export"):
+        rest = re.sub(r"^(?:delimited|excel|sas|spss|dbase)\s+", "", rest, flags=re.I)
+    m = _STATA_FILE.match(rest)
+    if not m:
+        return None
+    x = next(g for g in m.groups() if g)
+    return x if re.search(rf"\.{_EXT}$", x, re.I) else x + ".dta"
+
+
 def _io(text: str, lang: str):
     """File names that a script reads and writes, from its text. A name that is put together in code is not seen."""
     reads, writes = set(), set()
+    if lang == "Stata":
+        text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
     for line in text.splitlines():
         s = line.strip()
         if s.startswith("#") or lang == "Stata" and s.startswith("*"):
@@ -97,8 +121,8 @@ def _io(text: str, lang: str):
             m = re.match(rf"""^(?:qui\w*\s+)?(use|merge|append|import|insheet|joinby|save|export|outsheet)\b(.*)$""", s, re.I)
             if not m or m.group(1).lower() == "export" and "delimited" not in s:
                 continue
-            f = re.findall(r'"([^"]+)"', m.group(2)) or re.findall(rf"([\w./\\-]+\.{_EXT})\b", m.group(2), re.I) or re.findall(r"(?:using\s+)?([\w./\\-]+)\s*(?:,|$)", m.group(2))
-            names = [x if re.search(rf"\.{_EXT}$", x, re.I) else x + ".dta" for x in f[:1]]
+            x = _stata_file(m.group(1), m.group(2))
+            names = [x] if x else []
             (writes if m.group(1).lower() in ("save", "export", "outsheet") else reads).update(names)
         else:
             at = 0
@@ -113,10 +137,14 @@ def imports(texts: dict[str, str]) -> list[str]:
     """Modules that the scripts import, by name, as the code says it (import a, b.c as d; from e import f)."""
     import ast
     import sys
+    import warnings
     out = set()
     for t in texts.values():
         try:
-            for n in ast.walk(ast.parse(t)):
+            with warnings.catch_warnings():        # what Python thinks of the authors' style is not our business
+                warnings.simplefilter("ignore")
+                tree = ast.parse(t)
+            for n in ast.walk(tree):
                 if isinstance(n, ast.Import):
                     out |= {a.name.split(".")[0] for a in n.names}
                 elif isinstance(n, ast.ImportFrom) and n.module and not n.level:
@@ -153,7 +181,8 @@ def plan(root: Path) -> dict:
     inner = set().union(*called.values()) if called else set()
     notes, run = [], [r for r in rel if r not in inner]
     imported = {r for r in rel if lang[r] == "Python" and any(q != r and (PurePosixPath(r).stem in imports({q: text[q]}) or re.search(rf"(?m)^\s*(?:from|import)\s+(?:[\w.]*\.)?{re.escape(PurePosixPath(r).stem)}\b", text[q])) for q in rel if lang[q] == "Python")}
-    run = [r for r in run if r not in imported]
+    helpers = {r for r in rel if PurePosixPath(r).name in _HELPERS}
+    run = [r for r in run if r not in imported and r not in helpers]
     for L in sorted(set(lang.values())):       # a master script that calls nothing we can see still stands for its language
         entry = [r for r in run if lang[r] == L and ENTRY_RE.search(PurePosixPath(r).stem)]
         if len(entry) == 1 and not called[entry[0]] and len([r for r in run if lang[r] == L]) > 1 and re.search(r"\b(?:source|system2?|subprocess|run_path)\b", text[entry[0]]):
@@ -176,9 +205,13 @@ def plan(root: Path) -> dict:
             stages.append({"language": lang[r], "scripts": []})
         stages[-1]["scripts"].append(r)
     missing = sorted({io_[r][2].get(f, f) for r in rel for f in io_[r][0] if f not in has and f not in {x for q in rel for x in io_[q][1]}})
+    built = [f for f in missing if _BUILT.search(PurePosixPath(f.replace("\\", "/")).name)]
+    if built:
+        missing = [f for f in missing if f not in built]
+        notes.append(f"{len(built)} file name{'s are' if len(built) > 1 else ' is'} put together while the code runs, so it cannot be said beforehand whether the files are there")
     others = sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and p.suffix.lower() in (".sps", ".sas", ".jl", ".m", ".sql", ".ado"))
     paths_ = [rel[r] for r in rel]
-    return {"stages": stages, "run_by_others": sorted(inner | imported), "files_not_found": missing, "not_run": others, "notes": notes,
+    return {"stages": stages, "run_by_others": sorted(inner | imported | helpers), "files_not_found": missing, "not_run": others, "notes": notes,
             "packages": {"Python": [m for m in imports({r: t for r, t in text.items() if lang[r] == "Python"}) if m not in {PurePosixPath(r).stem for r in rel} and not any(m in PurePosixPath(r).parts[:-1] for r in rel)], "R": r_packages(paths_, root) if "R" in lang.values() else []},
             "randomness": {L: randomness(L, root) for L in sorted(set(lang.values()))},
             "user_commands": sorted({c for r in rel if lang[r] == "Stata" for c in re.findall(r"(?m)^\s*ssc\s+install\s+(\w+)", text[r])}),
