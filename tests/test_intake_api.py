@@ -9,9 +9,9 @@ import pytest
 
 SRC = Path(__file__).resolve().parents[1] / "netlify/functions/intake.mts"
 STUB = """
-const mem = {}
+const mem: any = {}, meta: any = {}
 const getStore = ({ name }) => { const m = mem[name] ??= new Map(); return {
-  set: async (k, v) => { m.set(k, v) }, setJSON: async (k, v) => { m.set(k, JSON.stringify(v)) }, delete: async k => { m.delete(k) },
+  set: async (k, v, o) => { m.set(k, v); meta[name + k] = o?.metadata }, getMetadata: async k => m.has(k) ? { metadata: meta[name + k] || {} } : null, setJSON: async (k, v) => { m.set(k, JSON.stringify(v)) }, delete: async k => { m.delete(k) },
   get: async (k, o) => { const v = m.get(k); return v === undefined ? null : o?.type === "json" ? JSON.parse(v) : v },
   list: async (o = {}) => ({ blobs: [...m.keys()].filter(k => k.startsWith(o.prefix || "")).map(key => ({ key })) }) } }
 const createRemoteJWKSet = () => null
@@ -42,6 +42,11 @@ out.branch = await call("pending", { headers: tok({ repository: "sahiljangra12/r
 const good = tok({ repository: "sahiljangra12/replicaudit", ref: "refs/heads/main", job_workflow_ref: W + "main" })
 out.pending = await call("pending", { headers: good })
 out.done = await post("done", { rid: id }, good); out.after = await call("files?rid=" + id, { headers: good })
+// uploads that were never sent: old ones go; new, already sent and undated ones stay
+const put = (rid, at) => getStore({ name: "uploads" }).set(rid + "/a.zip.part001", "x", at ? { metadata: { at } } : undefined), DAY = 86400000
+await put("1".repeat(16), Date.now() - 2 * DAY); await put("2".repeat(16), Date.now() - 3600000); await put("3".repeat(16), 0); await put("a".repeat(16), Date.now() - 2 * DAY)
+out.sweepAnon = await post("sweep", {}); out.sweep = await post("sweep", {}, good)
+out.left = (await getStore({ name: "uploads" }).list()).blobs.map(b => b.key[0]).sort()
 console.log(JSON.stringify(out))
 """
 
@@ -64,3 +69,11 @@ def test_intake(tmp_path):
     assert o["anon"][0] == o["files"][0] == o["branch"][0] == 401                # uploads are readable by the main workflow only
     assert len(o["pending"][2]) == 3 and o["pending"][2][0]["title"] == "[Audit] T" and "External AI processing\n\nno" in o["pending"][2][0]["body"]
     assert o["done"][2]["deleted"] == 2 and o["after"][2] == []
+    assert o["sweepAnon"][0] == 401 and o["sweep"][2] == {"ok": True, "deleted": 1, "undated": 1}
+    assert o["left"] == ["2", "3", "a"]
+
+
+def test_pdfs_cannot_run_code():
+    """pdf.js before 4.2.67 can run code hidden in a PDF unless this is switched off."""
+    js = (SRC.parents[2] / "site_src/estimates.js").read_text()
+    assert js.count("getDocument(") == js.count("isEvalSupported: false") == 2

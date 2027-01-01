@@ -16,6 +16,7 @@
 //   GET  /api/files?rid=<id>             → list of stored parts
 //   GET  /api/file?key=<rid/name.partNNN> → one part
 //   POST /api/done    { rid }            → deletes that request's files
+//   POST /api/sweep                       → deletes files uploaded over a day ago whose request was never sent
 import type { Config, Context } from "@netlify/functions"
 import { getStore } from "@netlify/blobs"
 import { createRemoteJWKSet, jwtVerify } from "jose"
@@ -91,7 +92,7 @@ async function upload(req: Request, url: URL) {
   if (!buf.byteLength || buf.byteLength > MAX_PART) return reply(req, 400, { error: "bad part size" })
   // once a request is sent its code is public, so its files can no longer be added to or replaced
   if (await queue().get(rid)) return reply(req, 409, { error: "this request was already sent" })
-  await uploads().set(`${rid}/${name}.part${String(part).padStart(3, "0")}`, buf)
+  await uploads().set(`${rid}/${name}.part${String(part).padStart(3, "0")}`, buf, { metadata: { at: Date.now() } })
   return reply(req, 200, { ok: true, ref: `upload://${rid}/${encodeURIComponent(name)}` })
 }
 
@@ -181,6 +182,23 @@ async function done(req: Request) {
   for (const b of blobs) await uploads().delete(b.key)
   return reply(req, 200, { ok: true, deleted: blobs.length })
 }
+// Someone can upload files and then close the page. Nobody will audit those, so they are not kept.
+// Files stored before upload times were recorded have no date: they are counted, never deleted.
+const KEEP_UNSENT = 24 * 3600_000
+async function sweep(req: Request) {
+  const { blobs } = await uploads().list()
+  const byRid = new Map<string, string[]>()
+  for (const b of blobs) { const rid = b.key.split("/")[0]; byRid.set(rid, [...(byRid.get(rid) || []), b.key]) }
+  let deleted = 0, undated = 0
+  for (const [rid, keys] of byRid) {
+    if (await queue().get(rid)) continue
+    const at = await Promise.all(keys.map(async k => Number((await uploads().getMetadata(k))?.metadata?.at) || 0))
+    if (at.some(t => !t)) { undated += keys.length; continue }
+    if (Math.max(...at) > Date.now() - KEEP_UNSENT) continue
+    for (const k of keys) { await uploads().delete(k); deleted++ }
+  }
+  return reply(req, 200, { ok: true, deleted, undated })
+}
 
 export default async (req: Request, context: Context) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) })
@@ -191,13 +209,14 @@ export default async (req: Request, context: Context) => {
     if (route === "status" && req.method === "GET") return await status(req, url)
     if (route === "upload" && req.method === "POST") return await upload(req, url)
     if (route === "submit" && req.method === "POST") return await submit(req)
-    if (["pending", "claim", "files", "file", "done"].includes(route)) {
+    if (["pending", "claim", "files", "file", "done", "sweep"].includes(route)) {
       if (!(await isWorkflow(req))) return reply(req, 401, { error: "workflow identity required" })
       if (route === "pending") return await pending(req)
       if (route === "claim" && req.method === "POST") return await claim(req)
       if (route === "files") return await files(req, url)
       if (route === "file") return await file(req, url)
       if (route === "done" && req.method === "POST") return await done(req)
+      if (route === "sweep" && req.method === "POST") return await sweep(req)
     }
     return reply(req, 404, { error: "not found" })
   } catch (e) {
@@ -208,7 +227,7 @@ export default async (req: Request, context: Context) => {
 
 export const config: Config = {
   path: ["/api/health", "/api/upload", "/api/submit", "/api/status",
-         "/api/pending", "/api/claim", "/api/files", "/api/file", "/api/done"],
+         "/api/pending", "/api/claim", "/api/files", "/api/file", "/api/done", "/api/sweep"],
   method: ["GET", "POST", "OPTIONS"],
   rateLimit: { action: "rate_limit", aggregateBy: ["ip", "domain"], windowSize: 60, windowLimit: 60 },
 }
