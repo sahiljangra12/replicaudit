@@ -165,7 +165,7 @@
     opts = opts || {};
     var lib = window.pdfjsLib;
     if (!lib) return Promise.reject(new Error("PDF reader not loaded"));
-    return lib.getDocument({ data: new Uint8Array(buf) }).promise.then(function (pdf) {
+    return lib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise.then(function (pdf) {
       var all = [], state = {}, chain = Promise.resolve();
       var pages = Math.min(pdf.numPages, opts.maxPages || 80);
       for (var p = 1; p <= pages; p++) (function (p) {
@@ -192,7 +192,7 @@
   // Full text of a PDF (used to find data/code links such as Zenodo, Dataverse, OSF or GitHub addresses).
   function textOf(buf, maxPages) {
     var lib = window.pdfjsLib;
-    return lib.getDocument({ data: new Uint8Array(buf) }).promise.then(function (pdf) {
+    return lib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise.then(function (pdf) {
       var n = Math.min(pdf.numPages, maxPages || 120), parts = [], chain = Promise.resolve();
       for (var p = 1; p <= n; p++) (function (p) {
         chain = chain.then(function () { return pdf.getPage(p); }).then(function (pg) { return pg.getTextContent(); })
